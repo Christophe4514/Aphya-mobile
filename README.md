@@ -21,8 +21,9 @@ Les tests utilisent un faux serveur : `flutter test`.
   `localhost`, qui ne passe pas par le réseau.
 - Les jetons de connexion sont gardés dans le stockage sécurisé du téléphone
   (Keychain sur iOS, Keystore sur Android), jamais en clair.
-- Le jeton d'accès dure 15 minutes. Il est renouvelé automatiquement et
-  révoqué à la déconnexion ou au changement de mot de passe.
+- Le jeton d'accès dure 15 minutes et se renouvelle automatiquement. La session
+  est révoquée par le serveur au changement de mot de passe et à la déconnexion
+  (après une déconnexion, un jeton d'accès déjà émis expire au plus tard 15 minutes après).
 - La connexion suit les règles du site : nombre d'essais limité, vérification
   de l'e-mail, code de double authentification, comptes pros validés seulement.
 
