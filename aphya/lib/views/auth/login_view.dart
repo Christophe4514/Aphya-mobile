@@ -1,12 +1,14 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:url_launcher/url_launcher.dart';
 
+import '../../api/api_client.dart';
+import '../../api/api_config.dart';
+import '../../api/session.dart';
 import '../../components/aphya_logo.dart';
-import '../../components/sos_button.dart';
 import '../../models/user_role.dart';
 import '../../utils/app_colors.dart';
-import '../../utils/feedback.dart';
-import '../main_shell.dart';
+import '../../utils/app_theme.dart';
 
 class LoginView extends StatefulWidget {
   const LoginView({super.key});
@@ -24,6 +26,9 @@ class _LoginViewState extends State<LoginView> {
 
   UserRole _role = UserRole.patient;
   bool _obscurePassword = true;
+  bool _useEmail = false;
+  bool _busy = false;
+  String? _error;
 
   @override
   void dispose() {
@@ -33,6 +38,11 @@ class _LoginViewState extends State<LoginView> {
   }
 
   String? _validatePhone(String? value) {
+    if (_useEmail) {
+      return (value ?? '').trim().isEmpty
+          ? "Entrez votre e-mail ou nom d'utilisateur"
+          : null;
+    }
     final digits = (value ?? '').replaceAll(RegExp(r'\D'), '');
     if (digits.isEmpty) return 'Entrez votre numéro de téléphone';
     if (digits.length != 9) return 'Le numéro doit contenir 9 chiffres';
@@ -42,14 +52,40 @@ class _LoginViewState extends State<LoginView> {
   String? _validatePassword(String? value) =>
       (value == null || value.isEmpty) ? 'Entrez votre mot de passe' : null;
 
-  void _submit() {
-    if (!_formKey.currentState!.validate()) return;
+  Future<void> _submit() async {
+    if (_busy || !_formKey.currentState!.validate()) return;
     FocusScope.of(context).unfocus();
-    // TODO: brancher l'authentification réelle (service d'API).
-    Navigator.of(context).pushReplacement(
-      MaterialPageRoute(builder: (_) => MainShell(role: _role)),
-    );
+    setState(() {
+      _busy = true;
+      _error = null;
+    });
+    final identifier = _useEmail
+        ? _phoneController.text.trim()
+        : '0${_phoneController.text.replaceAll(RegExp(r'\D'), '')}';
+    try {
+      // En cas de succès, l'écran d'accueil remplace la connexion (voir _Gate dans main.dart).
+      await SessionScope.read(context).login(
+        identifier: identifier,
+        password: _passwordController.text,
+        role: _role,
+      );
+    } on ApiException catch (e) {
+      if (mounted) setState(() => _error = e.message);
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
   }
+
+  void _openSite(String path) => launchUrl(
+    Uri.parse('${ApiConfig.baseUrl}$path'),
+    mode: LaunchMode.externalApplication,
+  );
+
+  void _toggleIdentifier() => setState(() {
+    _useEmail = !_useEmail;
+    _phoneController.clear();
+    _error = null;
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -68,7 +104,11 @@ class _LoginViewState extends State<LoginView> {
                 height: topInset + 168,
                 child: const DecoratedBox(
                   decoration: BoxDecoration(
-                    color: AppColors.navy,
+                    gradient: LinearGradient(
+                      begin: Alignment.topLeft,
+                      end: Alignment.bottomRight,
+                      colors: [AppColors.primary, AppColors.navy],
+                    ),
                     borderRadius: BorderRadius.vertical(
                       bottom: Radius.circular(36),
                     ),
@@ -82,7 +122,7 @@ class _LoginViewState extends State<LoginView> {
                     padding: EdgeInsets.fromLTRB(16, topInset + 36, 16, 24),
                     child: Column(
                       children: [
-                        const AphyaLogo(size: 44),
+                        const AphyaLogo(size: 38, light: true),
                         const SizedBox(height: 14),
                         Text(
                           'Sauver du temps, sauver des vies',
@@ -96,13 +136,6 @@ class _LoginViewState extends State<LoginView> {
                         _buildCard(),
                         const SizedBox(height: 22),
                         _buildSignupRow(),
-                        const SizedBox(height: 36),
-                        _EmergencyBanner(
-                          onSos: () => showComingSoon(
-                            context,
-                            'Appel des secours sans compte',
-                          ),
-                        ),
                       ],
                     ),
                   ),
@@ -136,7 +169,11 @@ class _LoginViewState extends State<LoginView> {
           children: [
             const Text(
               'Connexion',
-              style: TextStyle(fontSize: 26, fontWeight: FontWeight.w800),
+              style: TextStyle(
+                fontFamily: AppTheme.titleFont,
+                fontSize: 26,
+                fontWeight: FontWeight.w700,
+              ),
             ),
             const SizedBox(height: 4),
             const Text(
@@ -149,22 +186,56 @@ class _LoginViewState extends State<LoginView> {
               onChanged: (role) => setState(() => _role = role),
             ),
             const SizedBox(height: 22),
-            const _FieldLabel('Numéro de téléphone'),
-            const SizedBox(height: 8),
-            TextFormField(
-              controller: _phoneController,
-              keyboardType: TextInputType.phone,
-              textInputAction: TextInputAction.next,
-              autofillHints: const [AutofillHints.telephoneNumberNational],
-              inputFormatters: [_CongoPhoneFormatter()],
-              validator: _validatePhone,
-              style: const TextStyle(fontSize: 16),
-              decoration: const InputDecoration(
-                hintText: '82 000 00 00',
-                prefixIcon: _CountryCodePrefix(),
-                prefixIconConstraints: BoxConstraints(),
-              ),
+            Wrap(
+              alignment: WrapAlignment.spaceBetween,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              children: [
+                _FieldLabel(
+                  _useEmail
+                      ? "E-mail ou nom d'utilisateur"
+                      : 'Numéro de téléphone',
+                ),
+                TextButton(
+                  onPressed: _toggleIdentifier,
+                  child: Text(
+                    _useEmail
+                        ? 'Utiliser mon téléphone'
+                        : "Utiliser mon e-mail",
+                  ),
+                ),
+              ],
             ),
+            const SizedBox(height: 8),
+            if (_useEmail)
+              TextFormField(
+                key: const ValueKey('email'),
+                controller: _phoneController,
+                keyboardType: TextInputType.emailAddress,
+                textInputAction: TextInputAction.next,
+                autofillHints: const [
+                  AutofillHints.email,
+                  AutofillHints.username,
+                ],
+                validator: _validatePhone,
+                style: const TextStyle(fontSize: 16),
+                decoration: const InputDecoration(hintText: 'nom@exemple.cd'),
+              )
+            else
+              TextFormField(
+                key: const ValueKey('phone'),
+                controller: _phoneController,
+                keyboardType: TextInputType.phone,
+                textInputAction: TextInputAction.next,
+                autofillHints: const [AutofillHints.telephoneNumberNational],
+                inputFormatters: [_CongoPhoneFormatter()],
+                validator: _validatePhone,
+                style: const TextStyle(fontSize: 16),
+                decoration: const InputDecoration(
+                  hintText: '82 000 00 00',
+                  prefixIcon: _CountryCodePrefix(),
+                  prefixIconConstraints: BoxConstraints(),
+                ),
+              ),
             const SizedBox(height: 18),
             // Wrap : le lien passe à la ligne sur petit écran / grande police.
             Wrap(
@@ -173,8 +244,7 @@ class _LoginViewState extends State<LoginView> {
               children: [
                 const _FieldLabel('Mot de passe'),
                 TextButton(
-                  onPressed: () =>
-                      showComingSoon(context, 'Mot de passe oublié'),
+                  onPressed: () => _openSite('/password-reset/'),
                   child: const Text('Mot de passe oublié ?'),
                 ),
               ],
@@ -205,14 +275,36 @@ class _LoginViewState extends State<LoginView> {
                 ),
               ),
             ),
+            if (_error != null) ...[
+              const SizedBox(height: 14),
+              Container(
+                padding: const EdgeInsets.all(12),
+                decoration: BoxDecoration(
+                  color: AppColors.dangerSoft,
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                child: Text(
+                  _error!,
+                  style: const TextStyle(
+                    color: AppColors.dangerText,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+              ),
+            ],
             const SizedBox(height: 22),
-            FilledButton(onPressed: _submit, child: const Text('Se connecter')),
-            const SizedBox(height: 18),
-            const _OrDivider(),
-            const SizedBox(height: 18),
-            OutlinedButton(
-              onPressed: () => showComingSoon(context, 'Connexion par SMS'),
-              child: const Text('Recevoir un code par SMS'),
+            FilledButton(
+              onPressed: _busy ? null : _submit,
+              child: _busy
+                  ? const SizedBox(
+                      width: 22,
+                      height: 22,
+                      child: CircularProgressIndicator(
+                        strokeWidth: 2.5,
+                        color: Colors.white,
+                      ),
+                    )
+                  : const Text('Se connecter'),
             ),
           ],
         ),
@@ -230,7 +322,7 @@ class _LoginViewState extends State<LoginView> {
           style: TextStyle(fontSize: 15, color: AppColors.textSecondary),
         ),
         TextButton(
-          onPressed: () => showComingSoon(context, 'Création de compte'),
+          onPressed: () => _openSite('/register/select/'),
           style: TextButton.styleFrom(
             textStyle: const TextStyle(
               fontSize: 15,
@@ -320,7 +412,7 @@ class _RoleChip extends StatelessWidget {
               style: TextStyle(
                 fontSize: 16,
                 fontWeight: FontWeight.w700,
-                color: selected ? AppColors.primary : const Color(0xFF4A5468),
+                color: selected ? AppColors.primary : AppColors.textBody,
               ),
             ),
           ),
@@ -366,66 +458,6 @@ class _CountryCodePrefix extends StatelessWidget {
           fontWeight: FontWeight.w700,
           color: AppColors.textPrimary,
         ),
-      ),
-    );
-  }
-}
-
-class _OrDivider extends StatelessWidget {
-  const _OrDivider();
-
-  @override
-  Widget build(BuildContext context) {
-    return const Row(
-      children: [
-        Expanded(child: Divider(color: AppColors.border)),
-        Padding(
-          padding: EdgeInsets.symmetric(horizontal: 14),
-          child: Text(
-            'ou',
-            style: TextStyle(color: AppColors.textSecondary, fontSize: 14),
-          ),
-        ),
-        Expanded(child: Divider(color: AppColors.border)),
-      ],
-    );
-  }
-}
-
-class _EmergencyBanner extends StatelessWidget {
-  const _EmergencyBanner({required this.onSos});
-
-  final VoidCallback onSos;
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.fromLTRB(16, 12, 12, 12),
-      decoration: BoxDecoration(
-        color: AppColors.dangerSoft,
-        borderRadius: BorderRadius.circular(18),
-      ),
-      child: Row(
-        children: [
-          const Icon(
-            Icons.warning_amber_rounded,
-            color: AppColors.danger,
-            size: 30,
-          ),
-          const SizedBox(width: 12),
-          const Expanded(
-            child: Text(
-              'Urgence ? Appeler les secours sans compte',
-              style: TextStyle(
-                color: AppColors.dangerText,
-                fontSize: 15,
-                fontWeight: FontWeight.w600,
-              ),
-            ),
-          ),
-          const SizedBox(width: 12),
-          SosButton(onPressed: onSos),
-        ],
       ),
     );
   }

@@ -1,16 +1,76 @@
+import 'dart:convert';
+
+import 'package:aphya/api/api_client.dart';
+import 'package:aphya/api/session.dart';
 import 'package:aphya/main.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+/// Faux serveur : seules la connexion et l'accueil patient répondent.
+MockClient fakeServer(List<Map<String, dynamic>> logins) {
+  http.Response json(Object body, [int status = 200]) => http.Response(
+    jsonEncode(body),
+    status,
+    headers: {'content-type': 'application/json; charset=utf-8'},
+  );
+
+  return MockClient((request) async {
+    final path = request.url.path;
+    if (path.endsWith('/login/')) {
+      final body = jsonDecode(request.body) as Map<String, dynamic>;
+      logins.add(body);
+      if (body['password'] != 'Bon#2026') {
+        return json({'detail': 'Identifiant ou mot de passe incorrect.'}, 401);
+      }
+      if (body['role'] != 'patient') {
+        return json({
+          'detail': 'Ce compte est un compte « Patient ». Choisissez ce profil.',
+        }, 403);
+      }
+      return json({
+        'access': 'a',
+        'refresh': 'r',
+        'user': {
+          'id': 1,
+          'role': 'patient',
+          'name': 'Marie Lukusa',
+          'first_name': 'Marie',
+        },
+      });
+    }
+    if (path.endsWith('/patient/home/')) {
+      return json({
+        'greeting': 'Bonjour',
+        'first_name': 'Marie',
+        'unread': 0,
+        'due': [],
+        'prescriptions': [],
+        'dossier': {'percent': 100, 'missing': [], 'done': 7, 'total': 7},
+      });
+    }
+    return json({'detail': 'Indisponible dans le test.'}, 503);
+  });
+}
 
 void main() {
-  Future<void> pumpPhoneApp(
+  late List<Map<String, dynamic>> logins;
+
+  Future<void> pumpApp(
     WidgetTester tester, {
     Size size = const Size(390, 844),
   }) async {
+    SharedPreferences.setMockInitialValues({});
     tester.view.physicalSize = size;
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
-    await tester.pumpWidget(const AphyaApp());
+    logins = [];
+    final session = Session(api: ApiClient(httpClient: fakeServer(logins)));
+    await tester.pumpWidget(AphyaApp(session: session));
+    await session.restore();
+    await tester.pumpAndSettle();
   }
 
   Future<void> tapVisible(WidgetTester tester, Finder finder) async {
@@ -20,44 +80,65 @@ void main() {
     await tester.pumpAndSettle();
   }
 
-  testWidgets('la connexion valide les champs puis ouvre l\'accueil', (
+  Finder field(String key) => find.byKey(ValueKey(key));
+  final password = find.byType(TextFormField).last;
+
+  testWidgets('les champs vides sont signalés sans appel au serveur', (
     tester,
   ) async {
-    await pumpPhoneApp(tester);
-
-    expect(find.text('Connexion'), findsOneWidget);
-    expect(find.text('Sauver du temps, sauver des vies'), findsOneWidget);
-
-    // Champs vides : messages d'erreur, pas de navigation.
+    await pumpApp(tester);
     await tapVisible(tester, find.text('Se connecter'));
     expect(find.text('Entrez votre numéro de téléphone'), findsOneWidget);
     expect(find.text('Entrez votre mot de passe'), findsOneWidget);
+    expect(logins, isEmpty);
 
-    // Le numéro est formaté comme sur la maquette.
-    await tester.enterText(find.byType(TextFormField).first, '820000000');
-    final phoneField = tester.widget<EditableText>(
-      find.byType(EditableText).first,
-    );
-    expect(phoneField.controller.text, '82 000 00 00');
-
-    await tapVisible(tester, find.text('Médecin'));
-    await tester.enterText(find.byType(TextFormField).last, 'secret');
+    await tester.enterText(field('phone'), '8100');
     await tapVisible(tester, find.text('Se connecter'));
-
-    expect(find.text('Bonjour, Grâce'), findsOneWidget);
-    expect(find.text('Que voulez-vous faire ?'), findsOneWidget);
-    expect(find.text('Dr Patrick Kalala'), findsOneWidget);
-
-    await tester.tap(find.text('Trouver'));
-    await tester.pumpAndSettle();
-    expect(find.text('Bientôt disponible'), findsWidgets);
+    expect(find.text('Le numéro doit contenir 9 chiffres'), findsOneWidget);
   });
 
-  testWidgets('les écrans tiennent sur un petit téléphone', (tester) async {
-    await pumpPhoneApp(tester, size: const Size(320, 640));
-    await tester.enterText(find.byType(TextFormField).first, '820000000');
-    await tester.enterText(find.byType(TextFormField).last, 'secret');
+  testWidgets('le numéro est formaté et envoyé avec le profil choisi', (
+    tester,
+  ) async {
+    await pumpApp(tester);
+    await tester.enterText(field('phone'), '810009999');
+    final phone = tester.widget<EditableText>(
+      find.descendant(of: field('phone'), matching: find.byType(EditableText)),
+    );
+    expect(phone.controller.text, '81 000 99 99');
+
+    await tapVisible(tester, find.text('Médecin'));
+    await tester.enterText(password, 'Bon#2026');
     await tapVisible(tester, find.text('Se connecter'));
-    expect(find.text('Rappels'), findsOneWidget);
+
+    expect(logins.single['identifier'], '0810009999');
+    expect(logins.single['role'], 'doctor');
+    expect(find.textContaining('compte « Patient »'), findsOneWidget);
+  });
+
+  testWidgets('une connexion réussie ouvre l\'accueil patient', (
+    tester,
+  ) async {
+    await pumpApp(tester);
+    await tester.enterText(field('phone'), '810009999');
+    await tester.enterText(password, 'Faux');
+    await tapVisible(tester, find.text('Se connecter'));
+    expect(find.text('Identifiant ou mot de passe incorrect.'), findsOneWidget);
+
+    await tester.enterText(password, 'Bon#2026');
+    await tapVisible(tester, find.text('Se connecter'));
+    expect(find.text('Bonjour, Marie'), findsOneWidget);
+  });
+
+  testWidgets('connexion par e-mail sur un petit téléphone', (tester) async {
+    await pumpApp(tester, size: const Size(320, 640));
+    await tapVisible(tester, find.text('Utiliser mon e-mail'));
+    await tester.enterText(field('email'), 'marie@exemple.cd');
+    await tester.enterText(password, 'Bon#2026');
+    await tapVisible(tester, find.text('Se connecter'));
+
+    expect(logins.single['identifier'], 'marie@exemple.cd');
+    expect(find.text('Bonjour, Marie'), findsOneWidget);
+    expect(tester.takeException(), isNull);
   });
 }

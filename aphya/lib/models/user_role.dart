@@ -1,11 +1,17 @@
-/// Profils avec lesquels on peut se connecter à Aphya.
+/// Profils avec lesquels on peut se connecter à APHYA (codes identiques au serveur).
 enum UserRole {
-  patient('Patient'),
-  doctor('Médecin'),
-  pharmacy('Pharmacie'),
-  bloodBank('Banque de sang');
+  patient('Patient', 'patient'),
+  doctor('Médecin', 'doctor'),
+  pharmacy('Pharmacie', 'pharmacy'),
+  bloodBank('Banque de sang', 'blood_bank');
 
-  const UserRole(this.label);
+  const UserRole(this.label, this.code);
 
   final String label;
+  final String code;
+
+  static UserRole fromCode(String? code) => UserRole.values.firstWhere(
+    (r) => r.code == code,
+    orElse: () => UserRole.patient,
+  );
 }
