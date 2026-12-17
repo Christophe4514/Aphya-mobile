@@ -9,6 +9,8 @@ import '../../components/aphya_logo.dart';
 import '../../models/user_role.dart';
 import '../../utils/app_colors.dart';
 import '../../utils/app_theme.dart';
+import 'code_view.dart';
+import 'register_view.dart';
 
 class LoginView extends StatefulWidget {
   const LoginView({super.key});
@@ -64,11 +66,17 @@ class _LoginViewState extends State<LoginView> {
         : '0${_phoneController.text.replaceAll(RegExp(r'\D'), '')}';
     try {
       // En cas de succès, l'écran d'accueil remplace la connexion (voir _Gate dans main.dart).
-      await SessionScope.read(context).login(
+      final step = await SessionScope.read(context).login(
         identifier: identifier,
         password: _passwordController.text,
         role: _role,
       );
+      if (step != null && mounted) {
+        _passwordController.clear();
+        await Navigator.of(context).push(
+          MaterialPageRoute(builder: (_) => CodeView(step: step)),
+        );
+      }
     } on ApiException catch (e) {
       if (mounted) setState(() => _error = e.message);
     } finally {
@@ -322,7 +330,11 @@ class _LoginViewState extends State<LoginView> {
           style: TextStyle(fontSize: 15, color: AppColors.textSecondary),
         ),
         TextButton(
-          onPressed: () => _openSite('/register/select/'),
+          onPressed: () => _role == UserRole.patient
+              ? Navigator.of(context).push(
+                  MaterialPageRoute(builder: (_) => const RegisterView()),
+                )
+              : _openSite('/register/select/'),
           style: TextButton.styleFrom(
             textStyle: const TextStyle(
               fontSize: 15,

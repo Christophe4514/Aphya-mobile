@@ -11,6 +11,8 @@ class AppUser {
     this.photo = '',
     this.isApproved = true,
     this.bloodType = '',
+    this.gender = '',
+    this.twoFactor = false,
   });
 
   factory AppUser.fromJson(Map<String, dynamic> j) => AppUser(
@@ -23,6 +25,8 @@ class AppUser {
     photo: (j['photo'] ?? '') as String,
     isApproved: (j['is_approved'] ?? true) as bool,
     bloodType: (j['blood_type'] ?? '') as String,
+    gender: (j['gender'] ?? '') as String,
+    twoFactor: (j['two_factor'] ?? false) as bool,
   );
 
   final int id;
@@ -34,6 +38,10 @@ class AppUser {
   final String photo;
   final bool isApproved;
   final String bloodType;
+  final String gender;
+  final bool twoFactor;
+
+  bool get isFemale => gender == 'F';
 
   String get initials {
     final parts = name

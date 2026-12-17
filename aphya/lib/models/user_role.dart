@@ -3,7 +3,8 @@ enum UserRole {
   patient('Patient', 'patient'),
   doctor('Médecin', 'doctor'),
   pharmacy('Pharmacie', 'pharmacy'),
-  bloodBank('Banque de sang', 'blood_bank');
+  bloodBank('Banque de sang', 'blood_bank'),
+  emergency('Urgences', 'emergency');
 
   const UserRole(this.label, this.code);
 

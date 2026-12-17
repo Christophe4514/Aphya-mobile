@@ -6,6 +6,9 @@ import '../../components/sos_sheet.dart';
 import '../../components/ui.dart';
 import '../../utils/app_colors.dart';
 import '../../utils/app_theme.dart';
+import '../cycle/cycle_view.dart';
+import '../messages/messages_view.dart';
+import '../orders/orders_view.dart';
 import '../prescriptions/prescriptions_view.dart';
 import '../profile/notifications_view.dart';
 import '../profile/profile_view.dart';
@@ -73,6 +76,19 @@ class HomeView extends StatelessWidget {
                         () => _push(context, const TreatmentsView()),
                       ),
                       _Action(
+                        Icons.forum_outlined,
+                        'Messages',
+                        'Mes médecins',
+                        () => _push(context, const MessagesView()),
+                      ),
+                      if (session.user?.isFemale ?? false)
+                        _Action(
+                          Icons.calendar_month_outlined,
+                          'Mon cycle',
+                          'Suivi des règles',
+                          () => _push(context, const CycleView()),
+                        ),
+                      _Action(
                         Icons.smart_toy_outlined,
                         'Aphya Bot',
                         'Vérifier un médicament',
@@ -94,6 +110,12 @@ class HomeView extends StatelessWidget {
                         'Aphya Find',
                         'Pharmacies proches',
                         () => onOpenTab(3),
+                      ),
+                      _Action(
+                        Icons.shopping_bag_outlined,
+                        'Mes commandes',
+                        'Réservations',
+                        () => _push(context, const OrdersView()),
                       ),
                     ],
                   ),

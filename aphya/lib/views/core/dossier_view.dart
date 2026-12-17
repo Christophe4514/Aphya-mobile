@@ -2,19 +2,28 @@ import 'package:flutter/material.dart';
 
 import '../../api/session.dart';
 import '../../components/ui.dart';
+import '../../components/dynamic_form.dart';
 import '../../utils/app_colors.dart';
 import '../../utils/app_theme.dart';
 
 /// Aphya Core : le dossier médical, présenté comme sur le site
 /// (en-tête bleu, fiche d'urgence, sections avec statut, examens).
+/// Aphya Core. Sans [patientId] : le dossier du patient connecté (modifiable).
+/// Avec [patientId] : le dossier d'un patient suivi, vu par son médecin (lecture seule).
 class DossierView extends StatelessWidget {
-  const DossierView({super.key});
+  const DossierView({super.key, this.patientId});
+
+  final int? patientId;
 
   @override
   Widget build(BuildContext context) {
     final api = SessionScope.of(context).api;
-    return ApiLoader(
-      load: () => api.get('patient/dossier/'),
+    final loader = ApiLoader(
+      load: () => api.get(
+        patientId == null
+            ? 'patient/dossier/'
+            : 'doctor/patients/$patientId/dossier/',
+      ),
       builder: (context, data, reload) {
         final progress = data['progress'] as Map<String, dynamic>;
         final emergency = data['emergency'] as Map<String, dynamic>;
@@ -41,7 +50,9 @@ class DossierView extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      'Il reste ${missing.length} section${missing.length > 1 ? 's' : ''} à compléter',
+                      patientId == null
+                          ? 'Il reste ${missing.length} section${missing.length > 1 ? 's' : ''} à compléter'
+                          : '${missing.length} section${missing.length > 1 ? 's' : ''} non remplie${missing.length > 1 ? 's' : ''} par le patient',
                       style: const TextStyle(
                         fontWeight: FontWeight.w800,
                         color: AppColors.dangerText,
@@ -59,9 +70,11 @@ class DossierView extends StatelessWidget {
                 ),
               ),
             ],
-            const SectionTitle('Mes informations'),
+            SectionTitle(
+              patientId == null ? 'Mes informations' : 'Informations du patient',
+            ),
             for (final s in sections) ...[
-              _SectionCard(section: s),
+              _SectionCard(section: s, onEdited: reload),
               const SizedBox(height: 10),
             ],
             const SectionTitle('Examens et analyses'),
@@ -84,14 +97,43 @@ class DossierView extends StatelessWidget {
                   ],
                 ),
               ),
-            const SizedBox(height: 14),
-            const Text(
-              'Pour compléter ou modifier une section, ouvrez Aphya Core sur le site.',
-              style: TextStyle(color: AppColors.textSecondary, fontSize: 12.5),
-            ),
+            if (listOf(data['acts']).isNotEmpty) ...[
+              const SectionTitle('Actes médicaux'),
+              for (final a in listOf(data['acts'])) ...[
+                AppCard(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        '${a['kind']} · ${a['date']}',
+                        style: const TextStyle(
+                          color: AppColors.textSecondary,
+                          fontSize: 12.5,
+                        ),
+                      ),
+                      const SizedBox(height: 4),
+                      Text(
+                        a['title'] as String,
+                        style: const TextStyle(fontWeight: FontWeight.w800),
+                      ),
+                      if ((a['details'] as String).isNotEmpty) ...[
+                        const SizedBox(height: 4),
+                        Text(a['details'] as String),
+                      ],
+                    ],
+                  ),
+                ),
+                const SizedBox(height: 10),
+              ],
+            ],
           ],
         );
       },
+    );
+    if (patientId == null) return loader;
+    return Scaffold(
+      appBar: AppBar(title: const Text('Dossier médical')),
+      body: loader,
     );
   }
 }
@@ -301,9 +343,25 @@ class _EmergencyCard extends StatelessWidget {
 }
 
 class _SectionCard extends StatelessWidget {
-  const _SectionCard({required this.section});
+  const _SectionCard({required this.section, required this.onEdited});
 
   final Map<String, dynamic> section;
+  final Future<void> Function() onEdited;
+
+  Future<void> _edit(BuildContext context) async {
+    final api = SessionScope.read(context).api;
+    final key = section['key'] as String;
+    final saved = await Navigator.of(context).push<bool>(
+      MaterialPageRoute(
+        builder: (_) => ServerFormView(
+          title: section['title'] as String,
+          load: () => api.get('patient/dossier/$key/'),
+          save: (values, _) => api.post('patient/dossier/$key/', values),
+        ),
+      ),
+    );
+    if (saved == true) await onEdited();
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -336,6 +394,15 @@ class _SectionCard extends StatelessWidget {
             ),
           ),
           children: [
+            if (section['editable'] == true)
+              Align(
+                alignment: Alignment.centerRight,
+                child: TextButton.icon(
+                  onPressed: () => _edit(context),
+                  icon: const Icon(Icons.edit_outlined, size: 18),
+                  label: Text(complete ? 'Modifier' : 'Compléter'),
+                ),
+              ),
             for (final r in rows)
               Padding(
                 padding: const EdgeInsets.symmetric(vertical: 6),

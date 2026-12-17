@@ -4,6 +4,33 @@ import '../models/app_user.dart';
 import '../models/user_role.dart';
 import 'api_client.dart';
 
+/// Étape supplémentaire demandée par le serveur après le mot de passe :
+/// vérification de l'e-mail (patient) ou code de connexion (deux étapes).
+class LoginStep {
+  const LoginStep({
+    required this.kind,
+    required this.challenge,
+    required this.message,
+    this.email = '',
+  });
+
+  factory LoginStep.fromJson(Map<String, dynamic> j) => LoginStep(
+    kind: j['step'] as String,
+    challenge: j['challenge'] as String,
+    message: (j['detail'] ?? '') as String,
+    email: (j['email'] ?? '') as String,
+  );
+
+  final String kind; // verify_email | two_factor
+  final String challenge;
+  final String message;
+  final String email;
+
+  String get title => kind == 'two_factor'
+      ? 'Code de connexion'
+      : 'Vérifiez votre e-mail';
+}
+
 /// Utilisateur connecté, partagé par toute l'application.
 class Session extends ChangeNotifier {
   Session({ApiClient? api}) : api = api ?? ApiClient() {
@@ -36,7 +63,8 @@ class Session extends ChangeNotifier {
     }
   }
 
-  Future<void> login({
+  /// Renvoie null si la connexion est faite, sinon l'étape à compléter.
+  Future<LoginStep?> login({
     required String identifier,
     required String password,
     required UserRole role,
@@ -46,12 +74,54 @@ class Session extends ChangeNotifier {
       'password': password,
       'role': role.code,
     });
+    return _handle(data);
+  }
+
+  Future<LoginStep?> verifyCode(LoginStep step, String code) async =>
+      _handle(
+        await api.post('login/code/', {
+          'challenge': step.challenge,
+          'code': code,
+        }),
+      );
+
+  Future<String> resendCode(LoginStep step) async {
+    final data = await api.post('login/resend/', {
+      'challenge': step.challenge,
+    });
+    return (data['detail'] ?? 'Code renvoyé.') as String;
+  }
+
+  /// Inscription patient : renvoie l'étape de vérification de l'e-mail.
+  Future<LoginStep> register(Map<String, dynamic> fields) async {
+    final data = await api.post('register/', fields);
+    return LoginStep.fromJson(data);
+  }
+
+  Future<LoginStep?> _handle(Map<String, dynamic> data) async {
+    if (data['step'] != null) return LoginStep.fromJson(data);
     await api.saveTokens(data['access'] as String, data['refresh'] as String);
     _user = AppUser.fromJson(data['user'] as Map<String, dynamic>);
+    notifyListeners();
+    return null;
+  }
+
+  /// Met à jour l'utilisateur (après activation du compte, par exemple).
+  void updateUser(Map<String, dynamic> json) {
+    _user = AppUser.fromJson(json);
     notifyListeners();
   }
 
   Future<void> logout() async {
+    final refresh = api.refreshToken;
+    if (refresh != null) {
+      try {
+        // Le serveur annule le jeton : il ne pourra plus servir, même volé.
+        await api.post('logout/', {'refresh': refresh});
+      } on ApiException {
+        // Hors ligne : les jetons sont tout de même effacés du téléphone.
+      }
+    }
     await api.clearTokens();
     _user = null;
     notifyListeners();

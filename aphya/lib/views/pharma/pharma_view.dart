@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../api/session.dart';
 import '../../components/ui.dart';
+import '../orders/offers_view.dart';
 import '../../utils/app_colors.dart';
 import '../../utils/app_theme.dart';
 
@@ -208,6 +209,14 @@ class _ProductCard extends StatelessWidget {
     final offers = p['offers'] as int;
     final rx = p['rx'] as bool;
     return AppCard(
+      onTap: () => Navigator.of(context).push(
+        MaterialPageRoute(
+          builder: (_) => OffersView(
+            medicationId: p['id'] as int,
+            name: p['name'] as String,
+          ),
+        ),
+      ),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [

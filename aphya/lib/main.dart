@@ -7,7 +7,10 @@ import 'models/user_role.dart';
 import 'utils/app_theme.dart';
 import 'utils/responsive.dart';
 import 'views/auth/login_view.dart';
+import 'views/doctor/doctor_views.dart';
 import 'views/main_shell.dart';
+import 'views/onboarding/onboarding_view.dart';
+import 'views/pharmacy/pharmacy_views.dart';
 import 'views/pro/pro_home_view.dart';
 
 void main() {
@@ -49,8 +52,13 @@ class _Gate extends StatelessWidget {
     }
     final user = session.user;
     if (user == null) return const LoginView();
-    return user.role == UserRole.patient
-        ? const MainShell()
-        : const ProHomeView();
+    return switch (user.role) {
+      UserRole.patient => const MainShell(),
+      UserRole.doctor || UserRole.pharmacy when !user.isApproved =>
+        const OnboardingView(),
+      UserRole.doctor => const DoctorShell(),
+      UserRole.pharmacy => const PharmacyShell(),
+      UserRole.bloodBank || UserRole.emergency => const ProHomeView(),
+    };
   }
 }

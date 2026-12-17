@@ -7,7 +7,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
-import 'package:shared_preferences/shared_preferences.dart';
 
 /// Faux serveur : seules la connexion et l'accueil patient répondent.
 MockClient fakeServer(List<Map<String, dynamic>> logins) {
@@ -22,6 +21,13 @@ MockClient fakeServer(List<Map<String, dynamic>> logins) {
     if (path.endsWith('/login/')) {
       final body = jsonDecode(request.body) as Map<String, dynamic>;
       logins.add(body);
+      if (body['password'] == 'Code#2026') {
+        return json({
+          'step': 'two_factor',
+          'challenge': 'signed-challenge',
+          'detail': 'Un code de connexion vous a été envoyé par e-mail.',
+        });
+      }
       if (body['password'] != 'Bon#2026') {
         return json({'detail': 'Identifiant ou mot de passe incorrect.'}, 401);
       }
@@ -29,6 +35,23 @@ MockClient fakeServer(List<Map<String, dynamic>> logins) {
         return json({
           'detail': 'Ce compte est un compte « Patient ». Choisissez ce profil.',
         }, 403);
+      }
+      return json({
+        'access': 'a',
+        'refresh': 'r',
+        'user': {
+          'id': 1,
+          'role': 'patient',
+          'name': 'Marie Lukusa',
+          'first_name': 'Marie',
+        },
+      });
+    }
+    if (path.endsWith('/login/code/')) {
+      final body = jsonDecode(request.body) as Map<String, dynamic>;
+      logins.add(body);
+      if (body['code'] != '123456' || body['challenge'] != 'signed-challenge') {
+        return json({'detail': 'Code incorrect.'}, 400);
       }
       return json({
         'access': 'a',
@@ -62,12 +85,13 @@ void main() {
     WidgetTester tester, {
     Size size = const Size(390, 844),
   }) async {
-    SharedPreferences.setMockInitialValues({});
     tester.view.physicalSize = size;
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
     logins = [];
-    final session = Session(api: ApiClient(httpClient: fakeServer(logins)));
+    final session = Session(
+      api: ApiClient(httpClient: fakeServer(logins), store: MemoryTokenStore()),
+    );
     await tester.pumpWidget(AphyaApp(session: session));
     await session.restore();
     await tester.pumpAndSettle();
@@ -140,5 +164,24 @@ void main() {
     expect(logins.single['identifier'], 'marie@exemple.cd');
     expect(find.text('Bonjour, Marie'), findsOneWidget);
     expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('la double authentification demande le code reçu', (
+    tester,
+  ) async {
+    await pumpApp(tester);
+    await tester.enterText(field('phone'), '810009999');
+    await tester.enterText(password, 'Code#2026');
+    await tapVisible(tester, find.text('Se connecter'));
+    expect(find.text('Code de connexion'), findsWidgets);
+
+    await tester.enterText(field('code'), '000000');
+    await tapVisible(tester, find.text('Valider'));
+    expect(find.text('Code incorrect.'), findsOneWidget);
+
+    await tester.enterText(field('code'), '123456');
+    await tapVisible(tester, find.text('Valider'));
+    expect(logins.last['challenge'], 'signed-challenge');
+    expect(find.text('Bonjour, Marie'), findsOneWidget);
   });
 }

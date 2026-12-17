@@ -6,6 +6,7 @@ import '../../components/ui.dart';
 import '../../models/user_role.dart';
 import '../../utils/app_colors.dart';
 import '../../utils/app_theme.dart';
+import '../emergency/emergency_view.dart';
 import '../profile/notifications_view.dart';
 import '../profile/profile_view.dart';
 
@@ -21,16 +22,17 @@ class ProHomeView extends StatelessWidget {
     final (icon, hint) = switch (user.role) {
       UserRole.doctor => (
         Icons.medical_services_outlined,
-        'Rédigez et suivez vos ordonnances depuis le site.',
+        'Rédigez une ordonnance depuis l’onglet Ordonnances.',
       ),
       UserRole.pharmacy => (
         Icons.storefront_outlined,
-        'La caisse, le stock et les commandes se gèrent sur le site.',
+        'Traitez les commandes, encaissez et gérez vos lots depuis les onglets.',
       ),
       UserRole.bloodBank => (
         Icons.bloodtype_outlined,
-        'Mettez à jour vos poches depuis le site.',
+        'La mise à jour des poches se fait pour l’instant sur le site.',
       ),
+      UserRole.emergency => (Icons.emergency_outlined, ''),
       UserRole.patient => (Icons.person_outline, ''),
     };
     return Scaffold(
@@ -123,7 +125,7 @@ class ProHomeView extends StatelessWidget {
                       const AppCard(
                         color: AppColors.warningSoft,
                         child: Text(
-                          "Votre compte est en cours de vérification. Déposez votre dossier d'agrément sur le site.",
+                          "Votre compte est en cours de vérification par l'équipe APHYA.",
                           style: TextStyle(
                             color: AppColors.warning,
                             fontWeight: FontWeight.w700,
@@ -171,9 +173,25 @@ class ProHomeView extends StatelessWidget {
                         );
                       },
                     ),
+                    if (user.role == UserRole.emergency) ...[
+                      const SizedBox(height: 12),
+                      FilledButton.icon(
+                        onPressed: () => Navigator.of(context).push(
+                          MaterialPageRoute(
+                            builder: (_) => const EmergencyProfileView(),
+                          ),
+                        ),
+                        icon: const Icon(Icons.badge_outlined),
+                        label: const Text('Profil et disponibilité du service'),
+                      ),
+                    ],
                     SectionTitle(data['items_title'] as String),
                     if (items.isEmpty)
-                      EmptyState(icon: icon, title: 'Rien pour le moment')
+                      EmptyState(
+                        icon: icon,
+                        title: 'Rien pour le moment',
+                        message: data['hint'] as String?,
+                      )
                     else
                       AppCard(
                         padding: EdgeInsets.zero,
