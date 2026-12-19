@@ -14,6 +14,7 @@ import '../messages/messages_view.dart';
 import '../prescriptions/prescriptions_view.dart';
 import '../profile/notifications_view.dart';
 import '../profile/profile_view.dart';
+import 'devices_view.dart';
 import 'help_view.dart';
 import 'invite_view.dart';
 
@@ -99,6 +100,12 @@ class MeView extends StatelessWidget {
               'Modifier mon profil',
               subtitle: 'Identité, contact, santé, photo',
               onTap: () => push(const ProfileView()),
+            ),
+            MenuItem(
+              Icons.devices_rounded,
+              'Appareils connectés',
+              subtitle: 'Téléphones et navigateurs, déconnexion à distance',
+              onTap: () => push(const DevicesView()),
             ),
           ],
         ),

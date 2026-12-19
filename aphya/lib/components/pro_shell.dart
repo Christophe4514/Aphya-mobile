@@ -4,6 +4,7 @@ import '../api/session.dart';
 import '../models/user_role.dart';
 import '../utils/app_colors.dart';
 import '../utils/app_theme.dart';
+import '../views/me/devices_view.dart';
 import '../views/me/help_view.dart';
 import '../views/me/invite_view.dart';
 import '../views/messages/messages_view.dart';
@@ -157,6 +158,11 @@ class AccountMenu extends StatelessWidget {
         icon: Icons.person_outline_rounded,
         label: 'Mon profil',
         onTap: () => push(const ProfileView()),
+      ),
+      (
+        icon: Icons.devices_rounded,
+        label: 'Appareils connectés',
+        onTap: () => push(const DevicesView()),
       ),
       (
         icon: Icons.help_outline_rounded,

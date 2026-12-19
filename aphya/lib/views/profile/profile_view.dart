@@ -7,6 +7,7 @@ import '../../components/dynamic_form.dart';
 import '../../components/ui.dart';
 import '../../utils/app_colors.dart';
 import '../../utils/app_theme.dart';
+import '../me/devices_view.dart';
 import '../me/help_view.dart';
 import '../me/invite_view.dart';
 import '../messages/chat_common.dart';
@@ -74,6 +75,12 @@ class _ProfileViewState extends State<ProfileView> {
                       Icons.notifications_none_rounded,
                       'Notifications',
                       () => _open(const NotificationsView()),
+                    ),
+                    const Divider(height: 1, indent: 56),
+                    _Link(
+                      Icons.devices_rounded,
+                      'Appareils connectés',
+                      () => _open(const DevicesView()),
                     ),
                     const Divider(height: 1, indent: 56),
                     _Link(

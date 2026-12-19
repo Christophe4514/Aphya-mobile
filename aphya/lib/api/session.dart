@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:flutter/widgets.dart';
 
 import '../models/app_user.dart';
@@ -47,14 +49,27 @@ class Session extends ChangeNotifier {
   bool get isRestoring => _restoring;
   bool get isLoggedIn => _user != null;
 
-  /// Reprend la session enregistrée sur le téléphone, si elle est encore valable.
+  /// Reprend la session enregistrée sur le téléphone. L'utilisateur reste
+  /// connecté tant qu'il ne s'est pas déconnecté lui-même (ou à distance) :
+  /// sans réseau, l'application s'ouvre avec le dernier profil connu.
   Future<void> restore() async {
     try {
       await api.loadTokens();
       if (api.hasSession) {
-        _user = AppUser.fromJson(await api.get('me/'));
+        try {
+          _setUser(await api.get('me/'));
+        } on ApiException catch (e) {
+          if (e.isUnauthorized || !api.hasSession) {
+            _user = null;
+          } else {
+            final cached = await api.readCachedUser();
+            _user = cached == null
+                ? null
+                : AppUser.fromJson(jsonDecode(cached) as Map<String, dynamic>);
+          }
+        }
       }
-    } on ApiException {
+    } catch (_) {
       _user = null;
     } finally {
       _restoring = false;
@@ -95,15 +110,20 @@ class Session extends ChangeNotifier {
   Future<LoginStep?> _handle(Map<String, dynamic> data) async {
     if (data['step'] != null) return LoginStep.fromJson(data);
     await api.saveTokens(data['access'] as String, data['refresh'] as String);
-    _user = AppUser.fromJson(data['user'] as Map<String, dynamic>);
+    _setUser(data['user'] as Map<String, dynamic>);
     notifyListeners();
     return null;
   }
 
   /// Met à jour l'utilisateur (après activation du compte, par exemple).
   void updateUser(Map<String, dynamic> json) {
-    _user = AppUser.fromJson(json);
+    _setUser(json);
     notifyListeners();
+  }
+
+  void _setUser(Map<String, dynamic> json) {
+    _user = AppUser.fromJson(json);
+    api.cacheUser(jsonEncode(json)).catchError((_) {});
   }
 
   Future<void> logout() async {

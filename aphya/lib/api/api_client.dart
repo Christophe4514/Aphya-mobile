@@ -5,6 +5,7 @@ import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:http/http.dart' as http;
 
 import 'api_config.dart';
+import 'device_info.dart';
 
 /// Erreur lisible par l'utilisateur, renvoyée par le serveur ou le réseau.
 class ApiException implements Exception {
@@ -63,6 +64,9 @@ class MemoryTokenStore implements TokenStore {
   Future<void> delete(String key) async => values.remove(key);
 }
 
+/// Issue d'un renouvellement de session.
+enum _Renewal { renewed, rejected, unreachable }
+
 /// Fichier à envoyer (pièce du dossier d'agrément).
 class UploadFile {
   const UploadFile(this.field, this.name, this.bytes);
@@ -84,13 +88,14 @@ class ApiClient {
 
   static const _accessKey = 'aphya.access';
   static const _refreshKey = 'aphya.refresh';
+  static const _userKey = 'aphya.user';
 
   final http.Client _http;
   final TokenStore _store;
   final Duration timeout;
   String? _access;
   String? _refresh;
-  Future<bool>? _renewing;
+  Future<_Renewal>? _renewing;
 
   /// Appelé quand la session ne peut plus être renouvelée.
   void Function()? onSessionExpired;
@@ -120,7 +125,19 @@ class ApiClient {
     _refresh = null;
     await _store.delete(_accessKey);
     await _store.delete(_refreshKey);
+    await _store.delete(_userKey);
   }
+
+  /// Dernier profil reçu, gardé chiffré pour ouvrir l'application hors ligne.
+  Future<String?> readCachedUser() async {
+    try {
+      return await _store.read(_userKey);
+    } catch (_) {
+      return null;
+    }
+  }
+
+  Future<void> cacheUser(String json) => _store.write(_userKey, json);
 
   Future<Map<String, dynamic>> get(String path, {Map<String, String>? query}) =>
       _send('GET', path, query: query);
@@ -146,6 +163,7 @@ class ApiClient {
   }) async {
     final headers = <String, String>{
       'Accept': 'application/json',
+      'X-Aphya-Device': await DeviceDescription.header(),
       if (_access != null) 'Authorization': 'Bearer $_access',
     };
     if (files != null) {
@@ -205,7 +223,8 @@ class ApiClient {
         !retried &&
         _refresh != null &&
         !path.startsWith('login')) {
-      if (await _renewOnce()) {
+      final renewal = await _renewOnce();
+      if (renewal == _Renewal.renewed) {
         return _send(
           method,
           path,
@@ -216,6 +235,13 @@ class ApiClient {
           retried: true,
         );
       }
+      if (renewal == _Renewal.unreachable) {
+        // Réseau coupé ou serveur indisponible : on garde la session,
+        // l'utilisateur reste connecté et pourra réessayer.
+        throw ApiException('Connexion impossible. Vérifiez votre réseau.');
+      }
+      // Seul le serveur peut mettre fin à la session : jeton refusé,
+      // appareil déconnecté à distance, compte désactivé.
       await clearTokens();
       onSessionExpired?.call();
       throw ApiException(
@@ -237,7 +263,7 @@ class ApiClient {
   }
 
   /// Un seul renouvellement à la fois : le jeton de renouvellement change à chaque fois.
-  Future<bool> _renewOnce() {
+  Future<_Renewal> _renewOnce() {
     final running = _renewing;
     if (running != null) return running;
     final future = _renew().whenComplete(() => _renewing = null);
@@ -245,7 +271,7 @@ class ApiClient {
     return future;
   }
 
-  Future<bool> _renew() async {
+  Future<_Renewal> _renew() async {
     try {
       final res = await _http
           .post(
@@ -253,19 +279,23 @@ class ApiClient {
             headers: {
               'Content-Type': 'application/json',
               'Accept': 'application/json',
+              'X-Aphya-Device': await DeviceDescription.header(),
             },
             body: jsonEncode({'refresh': _refresh}),
           )
           .timeout(timeout);
-      if (res.statusCode != 200) return false;
+      if (res.statusCode == 401 || res.statusCode == 400) {
+        return _Renewal.rejected;
+      }
+      if (res.statusCode != 200) return _Renewal.unreachable;
       final data = _decode(res);
       await saveTokens(
         data['access'] as String,
         (data['refresh'] as String?) ?? _refresh!,
       );
-      return true;
+      return _Renewal.renewed;
     } catch (_) {
-      return false;
+      return _Renewal.unreachable;
     }
   }
 

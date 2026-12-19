@@ -1,5 +1,6 @@
 import 'dart:convert';
 
+import 'package:aphya/api/device_info.dart';
 import 'package:aphya/api/api_client.dart';
 import 'package:aphya/api/cart.dart';
 import 'package:aphya/api/session.dart';
@@ -81,6 +82,7 @@ MockClient fakeServer(List<Map<String, dynamic>> logins) {
 }
 
 void main() {
+  DeviceDescription.debugHeader = '{"name":"Test","os":"","app":"Aphya"}';
   late List<Map<String, dynamic>> logins;
 
   Future<void> pumpApp(
@@ -94,7 +96,9 @@ void main() {
     final session = Session(
       api: ApiClient(httpClient: fakeServer(logins), store: MemoryTokenStore()),
     );
-    await tester.pumpWidget(AphyaApp(session: session, cart: Cart(persist: false)));
+    await tester.pumpWidget(
+      AphyaApp(session: session, cart: Cart(persist: false)),
+    );
     await session.restore();
     await tester.pumpAndSettle();
   }
@@ -123,9 +127,7 @@ void main() {
     expect(find.text('Le numéro doit contenir 9 chiffres'), findsOneWidget);
   });
 
-  testWidgets('le numéro est formaté, sans profil à choisir', (
-    tester,
-  ) async {
+  testWidgets('le numéro est formaté, sans profil à choisir', (tester) async {
     await pumpApp(tester);
     await tester.enterText(field('phone'), '810009999');
     final phone = tester.widget<EditableText>(
