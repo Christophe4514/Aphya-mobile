@@ -6,6 +6,7 @@ import '../../components/ui.dart';
 import '../../components/dynamic_form.dart';
 import '../../utils/app_colors.dart';
 import '../../utils/app_theme.dart';
+import '../profile/profile_view.dart';
 
 /// Aphya Core : le dossier médical, présenté comme sur le site
 /// (en-tête bleu, fiche d'urgence, sections avec statut, examens).
@@ -40,7 +41,16 @@ class DossierView extends StatelessWidget {
           children: [
             _Header(data: data, progress: progress),
             const SizedBox(height: 12),
-            _EmergencyCard(emergency: emergency),
+            _EmergencyCard(
+              emergency: emergency,
+              onEdit: patientId == null
+                  ? () async {
+                      if (await editProfileSection(context, 'urgence')) {
+                        reload();
+                      }
+                    }
+                  : null,
+            ),
             SectionTitle(
               patientId == null ? 'Mon dossier' : 'Dossier du patient',
             ),
@@ -225,37 +235,71 @@ class _Header extends StatelessWidget {
 }
 
 /// Infos vitales en un coup d'œil : groupe sanguin, allergies, contact.
+/// [onEdit] : le patient peut compléter sa fiche (absent pour le médecin).
 class _EmergencyCard extends StatelessWidget {
-  const _EmergencyCard({required this.emergency});
+  const _EmergencyCard({required this.emergency, this.onEdit});
 
   final Map<String, dynamic> emergency;
+  final VoidCallback? onEdit;
 
   @override
   Widget build(BuildContext context) {
     final allergies = ((emergency['allergies'] as List?) ?? const [])
         .cast<String>();
-    final blood = (emergency['blood_type'] ?? '') as String;
-    final contact = (emergency['contact'] ?? '') as String;
+    final blood = '${emergency['blood_type'] ?? ''}';
+    final name = '${emergency['contact'] ?? ''}'.trim();
+    final phone = '${emergency['phone'] ?? ''}'.trim();
+    final contact = [name, phone].where((e) => e.isNotEmpty).join('\n');
+    final missing = [
+      blood,
+      allergies.join(),
+      contact,
+    ].where((v) => v.trim().isEmpty).length;
     return AppCard(
       padding: const EdgeInsets.all(14),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Row(
+          Row(
             children: [
-              IconTile(
+              const IconTile(
                 Icons.emergency_rounded,
                 size: 30,
                 color: AppColors.danger,
                 background: AppColors.dangerSoft,
               ),
-              SizedBox(width: 10),
-              Text(
-                "En cas d'urgence",
-                style: TextStyle(fontWeight: FontWeight.w800, fontSize: 15),
+              const SizedBox(width: 10),
+              const Expanded(
+                child: Text(
+                  "En cas d'urgence",
+                  style: TextStyle(fontWeight: FontWeight.w800, fontSize: 15),
+                ),
               ),
+              if (onEdit != null)
+                TextButton.icon(
+                  onPressed: onEdit,
+                  style: TextButton.styleFrom(
+                    visualDensity: VisualDensity.compact,
+                  ),
+                  icon: Icon(
+                    missing > 0 ? Icons.add_rounded : Icons.edit_rounded,
+                    size: 18,
+                  ),
+                  label: Text(missing > 0 ? 'Compléter' : 'Modifier'),
+                ),
             ],
           ),
+          if (onEdit != null && missing > 0) ...[
+            const SizedBox(height: 4),
+            Text(
+              'Les secours et vos médecins voient ces informations. '
+              '$missing à renseigner.',
+              style: const TextStyle(
+                fontSize: 12.5,
+                color: AppColors.textSecondary,
+              ),
+            ),
+          ],
           const SizedBox(height: 12),
           IntrinsicHeight(
             child: Row(
@@ -266,22 +310,25 @@ class _EmergencyCard extends StatelessWidget {
                     icon: Icons.bloodtype_rounded,
                     label: 'Groupe',
                     value: blood,
+                    onTap: onEdit,
                   ),
                 ),
-                const SizedBox(width: 8),
+                const SizedBox(width: 10),
                 Expanded(
                   child: _Vital(
                     icon: Icons.warning_amber_rounded,
                     label: 'Allergies',
                     value: allergies.join(', '),
+                    onTap: onEdit,
                   ),
                 ),
-                const SizedBox(width: 8),
+                const SizedBox(width: 10),
                 Expanded(
                   child: _Vital(
                     icon: Icons.call_rounded,
                     label: 'Contact',
                     value: contact,
+                    onTap: onEdit,
                   ),
                 ),
               ],
@@ -293,51 +340,76 @@ class _EmergencyCard extends StatelessWidget {
   }
 }
 
+/// Tuile au style des raccourcis de l'onglet Moi : icône dans un carré doux,
+/// libellé en gras, valeur en dessous (ou « Ajouter » si vide).
 class _Vital extends StatelessWidget {
-  const _Vital({required this.icon, required this.label, required this.value});
+  const _Vital({
+    required this.icon,
+    required this.label,
+    required this.value,
+    this.onTap,
+  });
 
   final IconData icon;
   final String label;
   final String value;
+  final VoidCallback? onTap;
 
   @override
   Widget build(BuildContext context) {
     final empty = value.trim().isEmpty;
-    return Container(
-      padding: const EdgeInsets.fromLTRB(10, 10, 10, 10),
-      decoration: BoxDecoration(
-        color: empty ? AppColors.surfaceMuted : AppColors.dangerSoft,
-        borderRadius: BorderRadius.circular(14),
+    final color = empty ? AppColors.primary : AppColors.danger;
+    return Material(
+      color: AppColors.surface,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(18),
+        side: const BorderSide(color: AppColors.border),
       ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Icon(
-            icon,
-            size: 18,
-            color: empty ? AppColors.textHint : AppColors.danger,
+      child: InkWell(
+        customBorder: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(18),
+        ),
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(vertical: 14, horizontal: 6),
+          child: Column(
+            children: [
+              Container(
+                width: 42,
+                height: 42,
+                decoration: BoxDecoration(
+                  color: empty ? AppColors.primarySoft : AppColors.dangerSoft,
+                  borderRadius: BorderRadius.circular(13),
+                ),
+                child: Icon(icon, color: color, size: 22),
+              ),
+              const SizedBox(height: 8),
+              Text(
+                label,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(
+                  fontWeight: FontWeight.w700,
+                  fontSize: 12.5,
+                ),
+              ),
+              const SizedBox(height: 3),
+              Text(
+                empty ? (onTap != null ? 'Ajouter' : '—') : value,
+                maxLines: 3,
+                textAlign: TextAlign.center,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  fontWeight: empty ? FontWeight.w600 : FontWeight.w800,
+                  fontSize: empty ? 12 : 13,
+                  color: empty
+                      ? (onTap != null ? AppColors.primary : AppColors.textHint)
+                      : AppColors.dangerText,
+                ),
+              ),
+            ],
           ),
-          const SizedBox(height: 6),
-          Text(
-            label,
-            style: const TextStyle(
-              fontSize: 11.5,
-              color: AppColors.textSecondary,
-              fontWeight: FontWeight.w600,
-            ),
-          ),
-          const SizedBox(height: 2),
-          Text(
-            empty ? '—' : value,
-            maxLines: 2,
-            overflow: TextOverflow.ellipsis,
-            style: TextStyle(
-              fontWeight: FontWeight.w800,
-              fontSize: 14,
-              color: empty ? AppColors.textHint : AppColors.dangerText,
-            ),
-          ),
-        ],
+        ),
       ),
     );
   }

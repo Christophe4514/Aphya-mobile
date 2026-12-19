@@ -27,18 +27,8 @@ class _ProfileViewState extends State<ProfileView> {
   final _loader = GlobalKey<ApiLoaderState>();
 
   Future<void> _edit(String key) async {
-    final saved = await showModalBottomSheet<bool>(
-      context: context,
-      isScrollControlled: true,
-      useSafeArea: true,
-      showDragHandle: false,
-      backgroundColor: Colors.white,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(26)),
-      ),
-      builder: (_) => _EditSheet(sectionKey: key),
-    );
-    if (saved == true) _loader.currentState?.reload();
+    final saved = await editProfileSection(context, key);
+    if (saved) _loader.currentState?.reload();
   }
 
   @override
@@ -352,6 +342,23 @@ class _Link extends StatelessWidget {
     trailing: const Icon(Icons.chevron_right_rounded),
     onTap: onTap,
   );
+}
+
+/// Ouvre la fenêtre de modification d'un bloc du profil (`photo`, `urgence`…).
+/// Renvoie vrai si l'utilisateur a enregistré.
+Future<bool> editProfileSection(BuildContext context, String key) async {
+  final saved = await showModalBottomSheet<bool>(
+    context: context,
+    isScrollControlled: true,
+    useSafeArea: true,
+    showDragHandle: false,
+    backgroundColor: Colors.white,
+    shape: const RoundedRectangleBorder(
+      borderRadius: BorderRadius.vertical(top: Radius.circular(26)),
+    ),
+    builder: (_) => _EditSheet(sectionKey: key),
+  );
+  return saved == true;
 }
 
 /// Fenêtre de modification d'un bloc : champs fournis par le serveur.
