@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import '../../components/logout_dialog.dart';
+
 import '../../api/api_client.dart';
 import '../../api/session.dart';
 import '../../components/aphya_logo.dart';
@@ -100,7 +102,7 @@ class _ProfileViewState extends State<ProfileView> {
               const SizedBox(height: 20),
               OutlinedButton.icon(
                 onPressed: () async {
-                  await session.logout();
+                  if (!await confirmLogout(context)) return;
                   if (context.mounted) {
                     Navigator.of(context).popUntil((r) => r.isFirst);
                   }

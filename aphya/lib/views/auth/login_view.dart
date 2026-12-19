@@ -71,7 +71,7 @@ class _LoginViewState extends State<LoginView> {
 
   void _openSite(String path) => launchUrl(
     Uri.parse('${ApiConfig.baseUrl}$path'),
-    mode: LaunchMode.externalApplication,
+    mode: LaunchMode.inAppBrowserView,
   );
 
   void _toggleIdentifier() => setState(() {

@@ -57,12 +57,29 @@ class PersonAvatar extends StatelessWidget {
 String absoluteUrl(String url) =>
     url.startsWith('/') ? '${ApiConfig.baseUrl}$url' : url;
 
-Future<void> openLink(BuildContext context, String url) async {
+/// Ouvre un lien. Pages et fichiers (http/https) : dans l'application
+/// (onglet intégré, avec bouton de retour). Téléphone, SMS, e-mail, WhatsApp :
+/// dans l'application concernée.
+Future<void> openLink(
+  BuildContext context,
+  String url, {
+  bool external = false,
+}) async {
   if (url.isEmpty) return;
-  final ok = await launchUrl(
-    Uri.parse(absoluteUrl(url)),
-    mode: LaunchMode.externalApplication,
-  );
+  final uri = Uri.parse(absoluteUrl(url));
+  final web = uri.scheme == 'http' || uri.scheme == 'https';
+  final wa = uri.host.contains('wa.me') || uri.host.contains('whatsapp');
+  var ok = false;
+  if (web && !external && !wa) {
+    try {
+      ok = await launchUrl(uri, mode: LaunchMode.inAppBrowserView);
+    } catch (_) {
+      ok = false;
+    }
+  }
+  if (!ok) {
+    ok = await launchUrl(uri, mode: LaunchMode.externalApplication);
+  }
   if (!ok && context.mounted) {
     showMessage(context, "Impossible d'ouvrir le lien.");
   }

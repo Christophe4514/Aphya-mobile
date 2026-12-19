@@ -12,6 +12,7 @@ import '../../utils/app_colors.dart';
 import '../core/dossier_view.dart';
 import '../messages/messages_view.dart';
 import '../pro/pro_home_view.dart';
+import 'adherence_views.dart';
 
 /// Espace médecin : accueil, ordonnances, patients, messages.
 class DoctorShell extends StatelessWidget {
@@ -37,6 +38,12 @@ class DoctorShell extends StatelessWidget {
         selected: Icons.groups_rounded,
         label: 'Patients',
         page: DoctorPatientsView(),
+      ),
+      (
+        icon: Icons.medication_outlined,
+        selected: Icons.medication_rounded,
+        label: 'Suivi',
+        page: DoctorAdherenceView(),
       ),
       (
         icon: Icons.forum_outlined,

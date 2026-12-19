@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import '../../components/logout_dialog.dart';
+
 import '../../api/api_config.dart';
 import '../../api/session.dart';
 import '../../components/menu_list.dart';
@@ -130,7 +132,7 @@ class MeView extends StatelessWidget {
         ),
         const SizedBox(height: 22),
         OutlinedButton.icon(
-          onPressed: session.logout,
+          onPressed: () => confirmLogout(context),
           style: OutlinedButton.styleFrom(
             foregroundColor: AppColors.danger,
             side: const BorderSide(color: Color(0xFFFECACA)),

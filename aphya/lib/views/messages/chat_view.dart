@@ -1,8 +1,6 @@
 import 'dart:async';
 
-import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
-import 'package:image_picker/image_picker.dart';
 
 import '../../api/api_client.dart';
 import '../../api/session.dart';
@@ -10,6 +8,7 @@ import '../../components/aphya_logo.dart';
 import '../../components/ui.dart';
 import '../../models/user_role.dart';
 import '../../utils/app_colors.dart';
+import 'attachment_composer.dart';
 import 'chat_bubbles.dart';
 import 'chat_common.dart';
 import 'chat_forms.dart';
@@ -132,80 +131,57 @@ class _ChatViewState extends State<ChatView> {
     }
   }
 
-  Future<void> _sendFile(String kind, String name, List<int> bytes) async {
-    String? caption = '';
-    if (kind == 'photo') {
-      caption = await askText(
-        context,
-        'Légende (facultatif)',
-        action: 'Envoyer',
-        optional: true,
-      );
-      if (caption == null) return;
-    }
-    if (!mounted) return;
-    showMessage(context, 'Envoi en cours…');
-    try {
-      final data = await SessionScope.read(context).api.upload(
-        _path,
-        {
-          'kind': kind,
-          'message': caption,
-          if (_reply != null) 'reply_to': '${_reply!['id']}',
-        },
-        [UploadFile('file', name, bytes)],
-      );
-      setState(() => _reply = null);
-      _show(data, scroll: true);
-      if (mounted) {
-        showMessage(
-          context,
-          kind == 'photo' ? 'Photo envoyée.' : 'Document envoyé.',
-        );
-      }
-    } on ApiException catch (e) {
-      if (mounted) showMessage(context, e.message);
-    }
-  }
-
-  Future<void> _pickImage(ImageSource source) async {
-    try {
-      final x = await ImagePicker().pickImage(
-        source: source,
-        maxWidth: 2200,
-        imageQuality: 85,
-      );
-      if (x == null) return;
-      var name = x.name;
-      if (!RegExp(
-        r'\.(jpe?g|png|webp)$',
-        caseSensitive: false,
-      ).hasMatch(name)) {
-        name = '$name.jpg';
-      }
-      await _sendFile('photo', name, await x.readAsBytes());
-    } catch (_) {
-      if (mounted) showMessage(context, "Impossible d'ouvrir les photos.");
-    }
-  }
-
-  Future<void> _pickDocument() async {
-    final file = await FilePicker.pickFile(
-      type: FileType.custom,
-      allowedExtensions: const [
-        'pdf',
-        'doc',
-        'docx',
-        'xls',
-        'xlsx',
-        'txt',
-        'jpg',
-        'jpeg',
-        'png',
-      ],
+  /// Envoie un fichier de l'aperçu (la légende accompagne le premier).
+  Future<void> _uploadOne(
+    String kind,
+    PickedAttachment f,
+    String caption,
+  ) async {
+    final data = await SessionScope.read(context).api.upload(
+      _path,
+      {
+        'kind': kind,
+        'message': caption,
+        if (_reply != null) 'reply_to': '${_reply!['id']}',
+      },
+      [UploadFile('file', f.name, f.bytes)],
     );
-    if (file == null) return;
-    await _sendFile('document', file.name, await file.xFile.readAsBytes());
+    if (!mounted) return;
+    setState(() => _reply = null);
+    _show(data, scroll: true);
+  }
+
+  /// Choix des fichiers, puis aperçu dans l'application : Annuler, Ajouter, Envoyer.
+  Future<void> _attachFiles(String kind, {bool camera = false}) async {
+    List<PickedAttachment> files;
+    try {
+      files = kind == 'photo'
+          ? await pickPhotos(camera: camera)
+          : await pickDocuments();
+    } catch (_) {
+      if (mounted) showMessage(context, "Impossible d'ouvrir les fichiers.");
+      return;
+    }
+    if (files.isEmpty || !mounted) return;
+    final sent = await Navigator.of(context).push<int>(
+      MaterialPageRoute(
+        fullscreenDialog: true,
+        builder: (_) => AttachmentComposer(
+          kind: kind,
+          initial: files.take(maxAttachments).toList(),
+          recipient: '${_contact['name'] ?? ''}',
+          send: (f, caption) => _uploadOne(kind, f, caption),
+        ),
+      ),
+    );
+    if (sent != null && sent > 0 && mounted) {
+      showMessage(
+        context,
+        sent > 1
+            ? '$sent fichiers envoyés.'
+            : (kind == 'photo' ? 'Photo envoyée.' : 'Document envoyé.'),
+      );
+    }
   }
 
   Future<void> _call(String mode) async {
@@ -279,19 +255,19 @@ class _ChatViewState extends State<ChatView> {
         'Caméra',
         Icons.photo_camera_rounded,
         AppColors.textPrimary,
-        () => _pickImage(ImageSource.camera),
+        () => _attachFiles('photo', camera: true),
       ),
       (
         'Photos',
         Icons.photo_library_rounded,
         AppColors.primary,
-        () => _pickImage(ImageSource.gallery),
+        () => _attachFiles('photo'),
       ),
       (
         'Document',
         Icons.description_rounded,
         const Color(0xFF7C3AED),
-        _pickDocument,
+        () => _attachFiles('document'),
       ),
       (
         'Localisation',

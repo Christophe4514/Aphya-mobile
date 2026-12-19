@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import '../../components/logout_dialog.dart';
+
 import '../../api/api_client.dart';
 import '../../api/session.dart';
 import '../../components/aphya_logo.dart';
@@ -58,7 +60,7 @@ class _OnboardingViewState extends State<OnboardingView> {
         title: const AphyaLogo(size: 22),
         actions: [
           TextButton(
-            onPressed: () => session.logout(),
+            onPressed: () => confirmLogout(context),
             child: const Text('Déconnexion'),
           ),
         ],

@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import 'logout_dialog.dart';
+
 import '../api/session.dart';
 import '../models/user_role.dart';
 import '../utils/app_colors.dart';
@@ -177,7 +179,7 @@ class AccountMenu extends StatelessWidget {
       (
         icon: Icons.logout_rounded,
         label: 'Se déconnecter',
-        onTap: session.logout,
+        onTap: () => confirmLogout(context),
       ),
     ];
     return PopupMenuButton<int>(

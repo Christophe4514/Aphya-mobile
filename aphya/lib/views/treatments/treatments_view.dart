@@ -5,6 +5,7 @@ import '../../api/session.dart';
 import '../../components/page.dart';
 import '../../components/ui.dart';
 import '../../utils/app_colors.dart';
+import 'adherence_widgets.dart';
 
 /// Mes traitements (site : patient/medications/) : prises du jour, rappels,
 /// traitements en cours, arrêt, et démarrage du suivi d'une ordonnance.
@@ -29,6 +30,12 @@ class TreatmentsView extends StatelessWidget {
             children: [
               if (rate != null || active.isNotEmpty)
                 _Summary(rate: rate, active: active.length),
+              DoctorMessagesSection(
+                messages: listOf(data['doctor_messages']),
+                reasons: listOf(data['reasons']),
+                awaiting: (data['awaiting'] ?? 0) as int,
+                onChanged: reload,
+              ),
               for (final rx in startable) ...[
                 const SizedBox(height: 12),
                 _StartCard(rx: rx, onDone: reload),

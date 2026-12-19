@@ -131,7 +131,7 @@ class _RegisterViewState extends State<RegisterView> {
     if (_step == 0 && _pro != null) {
       launchUrl(
         Uri.parse('${ApiConfig.baseUrl}${_pro!.path}'),
-        mode: LaunchMode.externalApplication,
+        mode: LaunchMode.inAppBrowserView,
       );
       return;
     }
