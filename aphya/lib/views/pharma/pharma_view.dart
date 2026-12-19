@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 
 import '../../api/api_client.dart';
@@ -7,9 +9,7 @@ import '../../components/page.dart';
 import '../../components/ui.dart';
 import '../../utils/app_colors.dart';
 import '../../utils/app_theme.dart';
-import '../find/find_view.dart';
 import '../orders/offers_view.dart';
-import '../prescriptions/prescriptions_view.dart';
 import 'catalog_widgets.dart';
 import 'pharmacy_shop_view.dart';
 
@@ -28,7 +28,7 @@ class PharmaView extends StatefulWidget {
 class _PharmaViewState extends State<PharmaView> {
   final _search = TextEditingController();
   final _scroll = ScrollController();
-  final _productsKey = GlobalKey();
+  Timer? _debounce;
 
   String _cat = '';
   String _rx = '';
@@ -40,7 +40,8 @@ class _PharmaViewState extends State<PharmaView> {
   bool _loading = false;
   int _request = 0;
 
-  bool get _browsing => _search.text.trim().isEmpty && _cat.isEmpty && _rx.isEmpty;
+  bool get _browsing =>
+      _search.text.trim().isEmpty && _cat.isEmpty && _rx.isEmpty;
 
   @override
   void initState() {
@@ -53,6 +54,7 @@ class _PharmaViewState extends State<PharmaView> {
   @override
   void dispose() {
     widget.query.removeListener(_fromHome);
+    _debounce?.cancel();
     _search.dispose();
     _scroll.dispose();
     super.dispose();
@@ -103,15 +105,30 @@ class _PharmaViewState extends State<PharmaView> {
     _load();
   }
 
-  void _toProducts() {
-    final ctx = _productsKey.currentContext;
-    if (ctx != null) {
-      Scrollable.ensureVisible(
-        ctx,
-        duration: const Duration(milliseconds: 450),
-        curve: Curves.easeOutCubic,
-      );
-    }
+  void _typed(String _) {
+    _debounce?.cancel();
+    _debounce = Timer(const Duration(milliseconds: 450), _load);
+  }
+
+  /// Nombre de filtres actifs en plus de la catégorie (badge du bouton).
+  int get _activeFilters => (_rx.isEmpty ? 0 : 1) + (_sort == 'price' ? 0 : 1);
+
+  Future<void> _openFilters() async {
+    final res = await showModalBottomSheet<(String, String)>(
+      context: context,
+      showDragHandle: true,
+      backgroundColor: AppColors.surface,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
+      ),
+      builder: (_) => _FilterSheet(rx: _rx, sort: _sort),
+    );
+    if (res == null || (res.$1 == _rx && res.$2 == _sort)) return;
+    setState(() {
+      _rx = res.$1;
+      _sort = res.$2;
+    });
+    _load();
   }
 
   void _push(Widget page) =>
@@ -134,90 +151,77 @@ class _PharmaViewState extends State<PharmaView> {
         controller: _scroll,
         top: 6,
         children: [
-          _SearchBar(controller: _search, onSearch: _load),
-          if (_browsing) ...[
-            const SizedBox(height: 16),
-            _Hero(onShow: _toProducts),
-            const SizedBox(height: 14),
-            _PromoRow(
-              onRx: () => _push(const PrescriptionsView()),
-              onFind: () => _push(const FindView(standalone: true)),
+          _SearchBar(
+            controller: _search,
+            onSearch: _load,
+            onChanged: _typed,
+            filters: _activeFilters,
+            onFilters: _openFilters,
+          ),
+          const SizedBox(height: 14),
+          if (_categories.isNotEmpty)
+            FilterPills<String>(
+              options: [
+                ('', 'Tout'),
+                for (final c in _categories)
+                  (c['key'] as String, c['label'] as String),
+              ],
+              icons: {
+                '': Icons.apps_rounded,
+                for (final c in _categories)
+                  c['key'] as String: categoryIcon(c['key'] as String),
+              },
+              value: _cat,
+              onChanged: _setCat,
             ),
-            const SizedBox(height: 14),
-            const _Features(),
-            if (_categories.isNotEmpty) ...[
-              const SectionTitle('Acheter par catégorie'),
-              _CategoryStrip(categories: _categories, onTap: _setCat),
-            ],
-          ],
-          SizedBox(key: _productsKey, height: 18),
-          FilterPills<String>(
-            options: [
-              ('', 'Tout'),
-              for (final c in _categories) (c['key'] as String, c['label'] as String),
-            ],
-            value: _cat,
-            onChanged: _setCat,
-          ),
-          const SizedBox(height: 10),
-          Row(
-            children: [
-              const Icon(Icons.receipt_long_outlined, size: 17, color: AppColors.textSecondary),
-              const SizedBox(width: 6),
-              const Text(
-                'Délivrance',
-                style: TextStyle(fontWeight: FontWeight.w700, color: AppColors.textSecondary),
-              ),
-              const SizedBox(width: 10),
-              Expanded(
-                child: FilterPills<String>(
-                  options: const [('', 'Tout'), ('0', 'Sans ordonnance'), ('1', 'Sur ordonnance')],
-                  value: _rx,
-                  onChanged: (v) {
-                    setState(() => _rx = v);
-                    _load();
-                  },
-                ),
-              ),
-            ],
-          ),
           const SizedBox(height: 18),
           Row(
-            crossAxisAlignment: CrossAxisAlignment.center,
             children: [
               Expanded(
-                child: Text.rich(
-                  TextSpan(
-                    children: [
-                      TextSpan(
-                        text: _browsing ? 'Tous les produits' : 'Résultats',
-                        style: const TextStyle(
-                          fontFamily: AppTheme.titleFont,
-                          fontSize: 19,
-                          fontWeight: FontWeight.w800,
-                        ),
-                      ),
-                      TextSpan(
-                        text: '  ${items.length} produit${items.length > 1 ? 's' : ''}',
-                        style: const TextStyle(
-                          color: AppColors.textSecondary,
-                          fontWeight: FontWeight.w600,
-                          fontSize: 13,
-                        ),
-                      ),
-                    ],
+                child: Text(
+                  _browsing ? 'Tous les produits' : 'Résultats',
+                  style: const TextStyle(
+                    fontFamily: AppTheme.titleFont,
+                    fontSize: 19,
+                    fontWeight: FontWeight.w800,
                   ),
                 ),
               ),
-              _SortMenu(
-                value: _sort,
-                onChanged: (v) {
-                  setState(() => _sort = v);
-                  _load();
-                },
+              Text(
+                '${items.length} produit${items.length > 1 ? 's' : ''}',
+                style: const TextStyle(
+                  color: AppColors.textSecondary,
+                  fontWeight: FontWeight.w600,
+                  fontSize: 13,
+                ),
               ),
             ],
           ),
+          if (_activeFilters > 0) ...[
+            const SizedBox(height: 10),
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: [
+                if (_rx.isNotEmpty)
+                  _ActiveFilter(
+                    label: _rx == '1' ? 'Sur ordonnance' : 'Sans ordonnance',
+                    onClear: () {
+                      setState(() => _rx = '');
+                      _load();
+                    },
+                  ),
+                if (_sort != 'price')
+                  _ActiveFilter(
+                    label: _sortLabels[_sort] ?? '',
+                    onClear: () {
+                      setState(() => _sort = 'price');
+                      _load();
+                    },
+                  ),
+              ],
+            ),
+          ],
           const SizedBox(height: 12),
           AnimatedOpacity(
             opacity: _loading ? 0.45 : 1,
@@ -225,18 +229,23 @@ class _PharmaViewState extends State<PharmaView> {
             child: items.isEmpty
                 ? EmptyState(
                     icon: Icons.search_off_rounded,
-                    title: total == 0 ? 'Aucun produit en vente pour le moment' : 'Aucun produit trouvé',
-                    message: 'Essayez un autre nom, une molécule ou une autre catégorie.',
+                    title: total == 0
+                        ? 'Aucun produit en vente'
+                        : 'Aucun produit trouvé',
+                    message: 'Essayez un autre nom ou une autre catégorie.',
                   )
                 : ProductGrid(
                     items: items,
                     onOpen: (p) => _push(
-                      OffersView(medicationId: p['id'] as int, name: p['name'] as String),
+                      OffersView(
+                        medicationId: p['id'] as int,
+                        name: p['name'] as String,
+                      ),
                     ),
                   ),
           ),
-          if (_pharmacies.isNotEmpty) ...[
-            const SectionTitle('Pharmacies sur AphyaPharma'),
+          if (_pharmacies.isNotEmpty && _browsing) ...[
+            const SectionTitle('Pharmacies'),
             AppCard(
               padding: EdgeInsets.zero,
               child: Column(
@@ -245,7 +254,12 @@ class _PharmaViewState extends State<PharmaView> {
                     if (i > 0) const Divider(height: 1, indent: 68),
                     PharmacyTile(
                       pharmacy: ph,
-                      onTap: () => _push(PharmacyShopView(pharmacyId: ph['id'] as int, name: ph['name'] as String)),
+                      onTap: () => _push(
+                        PharmacyShopView(
+                          pharmacyId: ph['id'] as int,
+                          name: ph['name'] as String,
+                        ),
+                      ),
                     ),
                   ],
                 ],
@@ -257,6 +271,13 @@ class _PharmaViewState extends State<PharmaView> {
     );
   }
 }
+
+const _sortLabels = {
+  'price': 'Prix croissant',
+  'price_desc': 'Prix décroissant',
+  'name': 'Nom (A-Z)',
+  'offers': 'Plus de pharmacies',
+};
 
 class _Retry extends StatelessWidget {
   const _Retry({required this.message, required this.onRetry});
@@ -281,338 +302,271 @@ class _Retry extends StatelessWidget {
 }
 
 class _SearchBar extends StatelessWidget {
-  const _SearchBar({required this.controller, required this.onSearch});
+  const _SearchBar({
+    required this.controller,
+    required this.onSearch,
+    required this.onChanged,
+    required this.filters,
+    required this.onFilters,
+  });
 
   final TextEditingController controller;
   final VoidCallback onSearch;
+  final ValueChanged<String> onChanged;
+  final int filters;
+  final VoidCallback onFilters;
 
   @override
-  Widget build(BuildContext context) => Container(
-    padding: const EdgeInsets.fromLTRB(4, 4, 4, 4),
-    decoration: BoxDecoration(
-      color: AppColors.surface,
-      borderRadius: BorderRadius.circular(18),
-      border: Border.all(color: AppColors.border),
-      boxShadow: [
-        BoxShadow(
-          color: AppColors.navy.withValues(alpha: 0.05),
-          blurRadius: 14,
-          offset: const Offset(0, 4),
-        ),
-      ],
-    ),
-    child: Row(
-      children: [
-        const SizedBox(width: 10),
-        const Icon(Icons.search_rounded, color: AppColors.textHint),
-        Expanded(
-          child: TextField(
-            controller: controller,
-            textInputAction: TextInputAction.search,
-            onSubmitted: (_) => onSearch(),
-            decoration: const InputDecoration(
-              hintText: 'Médicament, molécule…',
-              filled: false,
-              border: InputBorder.none,
-              enabledBorder: InputBorder.none,
-              focusedBorder: InputBorder.none,
-              contentPadding: EdgeInsets.symmetric(horizontal: 10, vertical: 12),
-            ),
-          ),
-        ),
-        ValueListenableBuilder(
-          valueListenable: controller,
-          builder: (context, value, _) => value.text.isEmpty
-              ? const SizedBox.shrink()
-              : IconButton(
-                  tooltip: 'Effacer',
-                  icon: const Icon(Icons.close_rounded, size: 20),
-                  onPressed: () {
-                    controller.clear();
-                    onSearch();
-                  },
-                ),
-        ),
-        FilledButton(
-          onPressed: onSearch,
-          style: FilledButton.styleFrom(
-            minimumSize: const Size(0, 44),
-            padding: const EdgeInsets.symmetric(horizontal: 16),
-            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
-            textStyle: const TextStyle(
-              fontFamily: AppTheme.bodyFont,
-              fontWeight: FontWeight.w800,
-              fontSize: 14,
-            ),
-          ),
-          child: const Text('Rechercher'),
-        ),
-      ],
-    ),
-  );
-}
-
-class _Hero extends StatelessWidget {
-  const _Hero({required this.onShow});
-
-  final VoidCallback onShow;
-
-  @override
-  Widget build(BuildContext context) => HeroCard(
-    child: Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        const Eyebrow('AphyaPharma', color: Color(0xFFBFDBFE)),
-        const SizedBox(height: 8),
-        const Text(
-          'Vos médicaments, au meilleur prix, près de chez vous',
-          style: TextStyle(
-            fontFamily: AppTheme.titleFont,
-            color: Colors.white,
-            fontSize: 24,
-            height: 1.15,
-            fontWeight: FontWeight.w800,
-          ),
-        ),
-        const SizedBox(height: 16),
-        FilledButton.icon(
-          onPressed: onShow,
-          style: FilledButton.styleFrom(
-            backgroundColor: Colors.white,
-            foregroundColor: AppColors.primary,
-            minimumSize: const Size(0, 46),
-            padding: const EdgeInsets.symmetric(horizontal: 18),
-          ),
-          icon: const Icon(Icons.arrow_downward_rounded, size: 18),
-          label: const Text('Voir les produits'),
-        ),
-      ],
-    ),
-  );
-}
-
-class _PromoRow extends StatelessWidget {
-  const _PromoRow({required this.onRx, required this.onFind});
-
-  final VoidCallback onRx;
-  final VoidCallback onFind;
-
-  @override
-  Widget build(BuildContext context) {
-    final cards = [
-      _Promo(
-        icon: Icons.description_rounded,
-        title: 'Vous avez une ordonnance ?',
-        text: '',
-        action: 'Mes ordonnances',
-        onTap: onRx,
-      ),
-      _Promo(
-        icon: Icons.near_me_rounded,
-        title: 'Aphya Find',
-        text: '',
-        action: 'Voir la carte',
-        onTap: onFind,
-      ),
-    ];
-    return LayoutBuilder(
-      builder: (context, c) => c.maxWidth >= 560
-          ? IntrinsicHeight(
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  Expanded(child: cards[0]),
-                  const SizedBox(width: 12),
-                  Expanded(child: cards[1]),
-                ],
+  Widget build(BuildContext context) => Row(
+    children: [
+      Expanded(
+        child: Container(
+          height: 52,
+          decoration: BoxDecoration(
+            color: AppColors.surface,
+            borderRadius: BorderRadius.circular(16),
+            border: Border.all(color: AppColors.border),
+            boxShadow: [
+              BoxShadow(
+                color: AppColors.navy.withValues(alpha: 0.05),
+                blurRadius: 14,
+                offset: const Offset(0, 4),
               ),
-            )
-          : Column(children: [cards[0], const SizedBox(height: 12), cards[1]]),
-    );
-  }
-}
-
-class _Promo extends StatelessWidget {
-  const _Promo({
-    required this.icon,
-    required this.title,
-    required this.text,
-    required this.action,
-    required this.onTap,
-  });
-
-  final IconData icon;
-  final String title;
-  final String text;
-  final String action;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) => AppCard(
-    onTap: onTap,
-    child: Row(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        IconTile(icon, size: 44),
-        const SizedBox(width: 14),
-        Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
+            ],
+          ),
+          child: Row(
             children: [
-              Text(title, style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 15)),
-              if (text.isNotEmpty)
-                Text(text, style: const TextStyle(color: AppColors.textSecondary, fontSize: 13)),
-              const SizedBox(height: 4),
-              Text(
-                '$action  →',
-                style: const TextStyle(
-                  color: AppColors.primary,
-                  fontWeight: FontWeight.w800,
-                  fontSize: 13.5,
+              const SizedBox(width: 14),
+              const Icon(Icons.search_rounded, color: AppColors.primary),
+              Expanded(
+                child: TextField(
+                  controller: controller,
+                  textInputAction: TextInputAction.search,
+                  onChanged: onChanged,
+                  onSubmitted: (_) => onSearch(),
+                  decoration: const InputDecoration(
+                    hintText: 'Médicament, molécule…',
+                    filled: false,
+                    border: InputBorder.none,
+                    enabledBorder: InputBorder.none,
+                    focusedBorder: InputBorder.none,
+                    contentPadding: EdgeInsets.symmetric(
+                      horizontal: 10,
+                      vertical: 14,
+                    ),
+                  ),
                 ),
+              ),
+              ValueListenableBuilder(
+                valueListenable: controller,
+                builder: (context, value, _) => value.text.isEmpty
+                    ? const SizedBox(width: 8)
+                    : IconButton(
+                        tooltip: 'Effacer',
+                        icon: const Icon(
+                          Icons.cancel_rounded,
+                          size: 20,
+                          color: AppColors.textHint,
+                        ),
+                        onPressed: () {
+                          controller.clear();
+                          onSearch();
+                        },
+                      ),
               ),
             ],
           ),
         ),
-      ],
-    ),
-  );
-}
-
-class _Features extends StatelessWidget {
-  const _Features();
-
-  static const _items = [
-    (Icons.verified_rounded, 'Pharmacies vérifiées', 'Agréées par APHYA'),
-    (Icons.compare_arrows_rounded, 'Prix comparés', 'Le meilleur prix en premier'),
-    (Icons.payments_rounded, 'Payez au retrait', 'Espèces, Mobile Money, carte'),
-    (Icons.event_available_rounded, 'Jamais périmé', 'Lots contrôlés'),
-  ];
-
-  @override
-  Widget build(BuildContext context) => LayoutBuilder(
-    builder: (context, c) {
-      final cols = c.maxWidth >= 640 ? 4 : 2;
-      final w = (c.maxWidth - 10 * (cols - 1)) / cols;
-      return Wrap(
-        spacing: 10,
-        runSpacing: 10,
-        children: [
-          for (final (icon, title, _) in _items)
-            SizedBox(
-              width: w,
-              child: Container(
-                padding: const EdgeInsets.all(12),
-                decoration: BoxDecoration(
-                  color: AppColors.surface,
-                  borderRadius: BorderRadius.circular(16),
-                  border: Border.all(color: AppColors.border),
-                ),
-                child: Row(
-                  children: [
-                    IconTile(icon, size: 34),
-                    const SizedBox(width: 10),
-                    Expanded(
-                      child: Text(
-                        title,
-                        style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 12.5),
-                      ),
-                    ),
-                  ],
+      ),
+      const SizedBox(width: 10),
+      Tooltip(
+        message: 'Filtrer et trier',
+        child: Material(
+          color: filters > 0 ? AppColors.primary : AppColors.surface,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(16),
+            side: BorderSide(
+              color: filters > 0 ? AppColors.primary : AppColors.border,
+            ),
+          ),
+          child: InkWell(
+            customBorder: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(16),
+            ),
+            onTap: onFilters,
+            child: SizedBox(
+              width: 52,
+              height: 52,
+              child: Badge(
+                isLabelVisible: filters > 0,
+                label: Text('$filters'),
+                backgroundColor: AppColors.navy,
+                offset: const Offset(6, -6),
+                child: Icon(
+                  Icons.tune_rounded,
+                  color: filters > 0 ? Colors.white : AppColors.primary,
                 ),
               ),
             ),
-        ],
-      );
-    },
+          ),
+        ),
+      ),
+    ],
   );
 }
 
-class _CategoryStrip extends StatelessWidget {
-  const _CategoryStrip({required this.categories, required this.onTap});
+/// Filtre actif, effaçable d'un toucher.
+class _ActiveFilter extends StatelessWidget {
+  const _ActiveFilter({required this.label, required this.onClear});
 
-  final List<Map<String, dynamic>> categories;
-  final ValueChanged<String> onTap;
+  final String label;
+  final VoidCallback onClear;
 
   @override
-  Widget build(BuildContext context) => SizedBox(
-    height: 116,
-    child: ListView.separated(
-      scrollDirection: Axis.horizontal,
-      clipBehavior: Clip.none,
-      itemCount: categories.length,
-      separatorBuilder: (_, _) => const SizedBox(width: 10),
-      itemBuilder: (context, i) {
-        final c = categories[i];
-        return SizedBox(
-          width: 128,
-          child: AppCard(
-            padding: const EdgeInsets.all(12),
-            onTap: () => onTap(c['key'] as String),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                IconTile(categoryIcon(c['key'] as String), size: 36),
-                const Spacer(),
-                Text(
-                  c['label'] as String,
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 12.5, height: 1.2),
-                ),
-                Text(
-                  '${c['count']} produit${(c['count'] as int) > 1 ? 's' : ''}',
-                  style: const TextStyle(color: AppColors.textSecondary, fontSize: 11),
-                ),
-              ],
+  Widget build(BuildContext context) => Material(
+    color: AppColors.primarySoft,
+    shape: const StadiumBorder(side: BorderSide(color: AppColors.primaryLine)),
+    child: InkWell(
+      customBorder: const StadiumBorder(),
+      onTap: onClear,
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(12, 6, 8, 6),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text(
+              label,
+              style: const TextStyle(
+                color: AppColors.primaryDark,
+                fontWeight: FontWeight.w700,
+                fontSize: 12.5,
+              ),
             ),
-          ),
-        );
-      },
+            const SizedBox(width: 4),
+            const Icon(
+              Icons.close_rounded,
+              size: 16,
+              color: AppColors.primaryDark,
+            ),
+          ],
+        ),
+      ),
     ),
   );
 }
 
-class _SortMenu extends StatelessWidget {
-  const _SortMenu({required this.value, required this.onChanged});
+/// Panneau « Filtrer » : délivrance et tri, comme le site.
+class _FilterSheet extends StatefulWidget {
+  const _FilterSheet({required this.rx, required this.sort});
 
-  final String value;
-  final ValueChanged<String> onChanged;
-
-  static const _options = [
-    ('price', 'Prix croissant'),
-    ('price_desc', 'Prix décroissant'),
-    ('name', 'Nom (A-Z)'),
-    ('offers', 'Plus de pharmacies'),
-  ];
+  final String rx;
+  final String sort;
 
   @override
-  Widget build(BuildContext context) => PopupMenuButton<String>(
-    tooltip: 'Trier',
-    initialValue: value,
-    onSelected: onChanged,
-    position: PopupMenuPosition.under,
-    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
-    itemBuilder: (_) => [
-      for (final (v, label) in _options) PopupMenuItem(value: v, child: Text(label)),
+  State<_FilterSheet> createState() => _FilterSheetState();
+}
+
+class _FilterSheetState extends State<_FilterSheet> {
+  late String _rx = widget.rx;
+  late String _sort = widget.sort;
+
+  Widget _title(String t) => Padding(
+    padding: const EdgeInsets.only(bottom: 10, top: 6),
+    child: Text(
+      t,
+      style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 15),
+    ),
+  );
+
+  Widget _options(
+    List<(String, String, IconData)> opts,
+    String value,
+    ValueChanged<String> set,
+  ) => Wrap(
+    spacing: 8,
+    runSpacing: 8,
+    children: [
+      for (final (v, label, icon) in opts)
+        FilterPills<String>(
+          options: [(v, label)],
+          icons: {v: icon},
+          value: value,
+          onChanged: set,
+        ),
     ],
-    child: Container(
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-      decoration: BoxDecoration(
-        color: AppColors.surface,
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: AppColors.border),
-      ),
-      child: Row(
+  );
+
+  @override
+  Widget build(BuildContext context) => SafeArea(
+    child: Padding(
+      padding: const EdgeInsets.fromLTRB(20, 0, 20, 16),
+      child: Column(
         mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Icon(Icons.sort_rounded, size: 17, color: AppColors.textSecondary),
-          const SizedBox(width: 6),
-          Text(
-            _options.firstWhere((o) => o.$1 == value).$2,
-            style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 13),
+          const Text(
+            'Filtrer',
+            style: TextStyle(
+              fontFamily: AppTheme.titleFont,
+              fontSize: 22,
+              fontWeight: FontWeight.w800,
+            ),
           ),
-          const Icon(Icons.expand_more_rounded, size: 18),
+          const SizedBox(height: 14),
+          _title('Délivrance'),
+          _options(
+            const [
+              ('', 'Tout', Icons.all_inclusive_rounded),
+              ('0', 'Sans ordonnance', Icons.check_circle_outline_rounded),
+              ('1', 'Sur ordonnance', Icons.description_outlined),
+            ],
+            _rx,
+            (v) => setState(() => _rx = v),
+          ),
+          const SizedBox(height: 18),
+          _title('Trier par'),
+          _options(
+            const [
+              ('price', 'Prix croissant', Icons.trending_up_rounded),
+              ('price_desc', 'Prix décroissant', Icons.trending_down_rounded),
+              ('name', 'Nom (A-Z)', Icons.sort_by_alpha_rounded),
+              (
+                'offers',
+                'Plus de pharmacies',
+                Icons.store_mall_directory_outlined,
+              ),
+            ],
+            _sort,
+            (v) => setState(() => _sort = v),
+          ),
+          const SizedBox(height: 24),
+          Row(
+            children: [
+              Expanded(
+                child: OutlinedButton(
+                  onPressed: () => setState(() {
+                    _rx = '';
+                    _sort = 'price';
+                  }),
+                  style: OutlinedButton.styleFrom(
+                    minimumSize: const Size.fromHeight(50),
+                  ),
+                  child: const Text('Effacer'),
+                ),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                flex: 2,
+                child: FilledButton(
+                  onPressed: () => Navigator.of(context).pop((_rx, _sort)),
+                  style: FilledButton.styleFrom(
+                    minimumSize: const Size.fromHeight(50),
+                  ),
+                  child: const Text('Voir les résultats'),
+                ),
+              ),
+            ],
+          ),
         ],
       ),
     ),
@@ -631,10 +585,10 @@ class PharmacyTile extends StatelessWidget {
     final ph = pharmacy;
     final open = ph['is_open'] == true;
     final products = ph['products'];
-    final address = [ph['commune'], ph['address']]
-        .whereType<String>()
-        .where((s) => s.isNotEmpty)
-        .join(' · ');
+    final address = [
+      ph['commune'],
+      ph['address'],
+    ].whereType<String>().where((s) => s.isNotEmpty).join(' · ');
     return InkWell(
       onTap: onTap,
       child: Padding(
@@ -659,7 +613,11 @@ class PharmacyTile extends StatelessWidget {
                       ),
                       if (ph['is_premium'] == true) ...[
                         const SizedBox(width: 6),
-                        const Icon(Icons.verified_rounded, size: 16, color: AppColors.primary),
+                        const Icon(
+                          Icons.verified_rounded,
+                          size: 16,
+                          color: AppColors.primary,
+                        ),
                       ],
                     ],
                   ),
@@ -672,11 +630,15 @@ class PharmacyTile extends StatelessWidget {
                     Text(
                       [
                         if (address.isNotEmpty) address,
-                        if (products is int) '$products produit${products > 1 ? 's' : ''}',
+                        if (products is int)
+                          '$products produit${products > 1 ? 's' : ''}',
                       ].join(' · '),
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(color: AppColors.textSecondary, fontSize: 12.5),
+                      style: const TextStyle(
+                        color: AppColors.textSecondary,
+                        fontSize: 12.5,
+                      ),
                     ),
                 ],
               ),

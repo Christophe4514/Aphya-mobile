@@ -85,7 +85,12 @@ class TabHeader extends StatelessWidget {
     final g = padded ? Layout.gutter(context) : 0.0;
     final right = [?trailing, ...actions];
     return Padding(
-      padding: EdgeInsets.fromLTRB(g, MediaQuery.paddingOf(context).top + 10, g, 10),
+      padding: EdgeInsets.fromLTRB(
+        g,
+        MediaQuery.paddingOf(context).top + 10,
+        g,
+        10,
+      ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -135,11 +140,27 @@ class AccountMenu extends StatelessWidget {
         Navigator.of(context).push(MaterialPageRoute(builder: (_) => page));
     final entries = <MenuEntry>[
       ...extra,
-      (icon: Icons.notifications_none_rounded, label: 'Notifications', onTap: () => push(const NotificationsView())),
+      (
+        icon: Icons.notifications_none_rounded,
+        label: 'Notifications',
+        onTap: () => push(const NotificationsView()),
+      ),
       if (role == UserRole.patient || role == UserRole.doctor)
-        (icon: Icons.forum_outlined, label: 'Messages', onTap: () => push(const MessagesView())),
-      (icon: Icons.person_outline_rounded, label: 'Mon profil', onTap: () => push(const ProfileView())),
-      (icon: Icons.logout_rounded, label: 'Se déconnecter', onTap: session.logout),
+        (
+          icon: Icons.forum_outlined,
+          label: 'Messages',
+          onTap: () => push(const MessagesView()),
+        ),
+      (
+        icon: Icons.person_outline_rounded,
+        label: 'Mon profil',
+        onTap: () => push(const ProfileView()),
+      ),
+      (
+        icon: Icons.logout_rounded,
+        label: 'Se déconnecter',
+        onTap: session.logout,
+      ),
     ];
     return PopupMenuButton<int>(
       tooltip: 'Menu',
@@ -159,12 +180,20 @@ class AccountMenu extends StatelessWidget {
                     e.label,
                     style: TextStyle(
                       fontWeight: FontWeight.w600,
-                      color: e.label == 'Se déconnecter' ? AppColors.danger : null,
+                      color: e.label == 'Se déconnecter'
+                          ? AppColors.danger
+                          : null,
                     ),
                   ),
                 ),
                 const SizedBox(width: 16),
-                Icon(e.icon, size: 20, color: e.label == 'Se déconnecter' ? AppColors.danger : AppColors.textBody),
+                Icon(
+                  e.icon,
+                  size: 20,
+                  color: e.label == 'Se déconnecter'
+                      ? AppColors.danger
+                      : AppColors.textBody,
+                ),
               ],
             ),
           ),
@@ -173,8 +202,14 @@ class AccountMenu extends StatelessWidget {
       child: Container(
         width: 42,
         height: 42,
-        decoration: const BoxDecoration(color: AppColors.surfaceMuted, shape: BoxShape.circle),
-        child: const Icon(Icons.more_horiz_rounded, color: AppColors.textPrimary),
+        decoration: const BoxDecoration(
+          color: AppColors.surfaceMuted,
+          shape: BoxShape.circle,
+        ),
+        child: const Icon(
+          Icons.more_horiz_rounded,
+          color: AppColors.textPrimary,
+        ),
       ),
     );
   }

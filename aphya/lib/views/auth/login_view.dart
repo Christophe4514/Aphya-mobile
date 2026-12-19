@@ -177,9 +177,9 @@ class _LoginViewState extends State<LoginView> {
               style: TextStyle(fontSize: 15, color: AppColors.textSecondary),
             ),
             TextButton(
-              onPressed: () => Navigator.of(context).push(
-                MaterialPageRoute(builder: (_) => const RegisterView()),
-              ),
+              onPressed: () => Navigator.of(
+                context,
+              ).push(MaterialPageRoute(builder: (_) => const RegisterView())),
               style: TextButton.styleFrom(
                 textStyle: const TextStyle(
                   fontSize: 15,

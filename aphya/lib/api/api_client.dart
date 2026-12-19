@@ -156,9 +156,7 @@ class ApiClient {
           http.MultipartFile.fromBytes(f.field, f.bytes, filename: f.name),
         );
       }
-      return http.Response.fromStream(
-        await _http.send(req).timeout(timeout),
-      );
+      return http.Response.fromStream(await _http.send(req).timeout(timeout));
     }
     if (method == 'GET') {
       return _http.get(uri, headers: headers).timeout(timeout);

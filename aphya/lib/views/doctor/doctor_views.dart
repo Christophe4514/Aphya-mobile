@@ -20,15 +20,30 @@ class DoctorShell extends StatelessWidget {
   @override
   Widget build(BuildContext context) => const ProShell(
     tabs: [
-      (icon: Icons.home_outlined, selected: Icons.home_rounded, label: 'Accueil', page: ProHomeView()),
+      (
+        icon: Icons.home_outlined,
+        selected: Icons.home_rounded,
+        label: 'Accueil',
+        page: ProHomeView(),
+      ),
       (
         icon: Icons.description_outlined,
         selected: Icons.description_rounded,
         label: 'Ordonnances',
         page: DoctorPrescriptionsView(),
       ),
-      (icon: Icons.groups_outlined, selected: Icons.groups_rounded, label: 'Patients', page: DoctorPatientsView()),
-      (icon: Icons.forum_outlined, selected: Icons.forum_rounded, label: 'Messages', page: MessagesView(embedded: true)),
+      (
+        icon: Icons.groups_outlined,
+        selected: Icons.groups_rounded,
+        label: 'Patients',
+        page: DoctorPatientsView(),
+      ),
+      (
+        icon: Icons.forum_outlined,
+        selected: Icons.forum_rounded,
+        label: 'Messages',
+        page: MessagesView(embedded: true),
+      ),
     ],
   );
 }
@@ -44,7 +59,8 @@ class DoctorPrescriptionsView extends StatefulWidget {
   const DoctorPrescriptionsView({super.key});
 
   @override
-  State<DoctorPrescriptionsView> createState() => _DoctorPrescriptionsViewState();
+  State<DoctorPrescriptionsView> createState() =>
+      _DoctorPrescriptionsViewState();
 }
 
 class _DoctorPrescriptionsViewState extends State<DoctorPrescriptionsView> {
@@ -59,17 +75,27 @@ class _DoctorPrescriptionsViewState extends State<DoctorPrescriptionsView> {
         content: TextField(
           controller: reason,
           maxLength: 255,
-          decoration: const InputDecoration(labelText: 'Motif (communiqué au patient)'),
+          decoration: const InputDecoration(
+            labelText: 'Motif (communiqué au patient)',
+          ),
         ),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('Retour')),
-          TextButton(onPressed: () => Navigator.pop(c, true), child: const Text('Annuler l’ordonnance')),
+          TextButton(
+            onPressed: () => Navigator.pop(c, false),
+            child: const Text('Retour'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(c, true),
+            child: const Text('Annuler l’ordonnance'),
+          ),
         ],
       ),
     );
     if (ok != true || !mounted) return;
     try {
-      final res = await SessionScope.read(context).api.post('doctor/prescriptions/$code/cancel/', {'reason': reason.text});
+      final res = await SessionScope.read(
+        context,
+      ).api.post('doctor/prescriptions/$code/cancel/', {'reason': reason.text});
       if (mounted) showMessage(context, res['detail'] as String);
       _loader.currentState?.reload();
     } on ApiException catch (e) {
@@ -99,12 +125,17 @@ class _DoctorPrescriptionsViewState extends State<DoctorPrescriptionsView> {
           return ListView(
             padding: const EdgeInsets.fromLTRB(16, 0, 16, 96),
             children: [
-              const TabHeader('Ordonnances', eyebrow: 'Espace médecin', padded: false),
+              const TabHeader(
+                'Ordonnances',
+                eyebrow: 'Espace médecin',
+                padded: false,
+              ),
               if (items.isEmpty)
                 const EmptyState(
                   icon: Icons.description_outlined,
                   title: 'Aucune ordonnance',
-                  message: 'Vos ordonnances APHYA apparaîtront ici, avec leur statut en pharmacie.',
+                  message:
+                      'Vos ordonnances APHYA apparaîtront ici, avec leur statut en pharmacie.',
                 ),
               for (final rx in items) ...[
                 AppCard(
@@ -114,27 +145,49 @@ class _DoctorPrescriptionsViewState extends State<DoctorPrescriptionsView> {
                       Row(
                         children: [
                           Expanded(
-                            child: Text(rx['patient'] as String,
-                                style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 15.5)),
+                            child: Text(
+                              rx['patient'] as String,
+                              style: const TextStyle(
+                                fontWeight: FontWeight.w800,
+                                fontSize: 15.5,
+                              ),
+                            ),
                           ),
-                          Text(rx['date'] as String, style: const TextStyle(color: AppColors.textSecondary)),
+                          Text(
+                            rx['date'] as String,
+                            style: const TextStyle(
+                              color: AppColors.textSecondary,
+                            ),
+                          ),
                         ],
                       ),
                       const SizedBox(height: 4),
-                      StatusDot(rx['status_label'] as String, color: rxColor(rx['status'] as String)),
+                      StatusDot(
+                        rx['status_label'] as String,
+                        color: rxColor(rx['status'] as String),
+                      ),
                       const SizedBox(height: 8),
                       for (final i in listOf(rx['items']))
-                        Text('${i['name']}${(i['dosage'] as String).isEmpty ? '' : ' · ${i['dosage']}'}'
-                            '  (${i['served']}/${i['prescribed']} servi)'),
+                        Text(
+                          '${i['name']}${(i['dosage'] as String).isEmpty ? '' : ' · ${i['dosage']}'}'
+                          '  (${i['served']}/${i['prescribed']} servi)',
+                        ),
                       const SizedBox(height: 6),
                       Row(
                         children: [
-                          Text('Code ${rx['code']}',
-                              style: const TextStyle(color: AppColors.textSecondary, fontSize: 12.5)),
+                          Text(
+                            'Code ${rx['code']}',
+                            style: const TextStyle(
+                              color: AppColors.textSecondary,
+                              fontSize: 12.5,
+                            ),
+                          ),
                           const Spacer(),
                           if (rx['is_open'] == true)
                             TextButton(
-                              style: TextButton.styleFrom(foregroundColor: AppColors.danger),
+                              style: TextButton.styleFrom(
+                                foregroundColor: AppColors.danger,
+                              ),
                               onPressed: () => _cancel(rx['code'] as String),
                               child: const Text('Annuler'),
                             ),
@@ -180,7 +233,10 @@ class _DoctorPatientsViewState extends State<DoctorPatientsView> {
         Padding(
           padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
           child: TextField(
-            decoration: const InputDecoration(prefixIcon: Icon(Icons.search), hintText: 'Rechercher un patient'),
+            decoration: const InputDecoration(
+              prefixIcon: Icon(Icons.search),
+              hintText: 'Rechercher un patient',
+            ),
             onChanged: (v) {
               _debounce?.cancel();
               _debounce = Timer(const Duration(milliseconds: 400), () {
@@ -193,7 +249,10 @@ class _DoctorPatientsViewState extends State<DoctorPatientsView> {
         Expanded(
           child: ApiLoader(
             key: _loader,
-            load: () => api.get('doctor/patients/', query: {if (_q.isNotEmpty) 'q': _q}),
+            load: () => api.get(
+              'doctor/patients/',
+              query: {if (_q.isNotEmpty) 'q': _q},
+            ),
             builder: (context, data, reload) {
               final items = listOf(data['items']);
               return ListView(
@@ -203,13 +262,17 @@ class _DoctorPatientsViewState extends State<DoctorPatientsView> {
                     const EmptyState(
                       icon: Icons.groups_outlined,
                       title: 'Aucun patient',
-                      message: 'Les patients à qui vous avez prescrit une ordonnance APHYA apparaissent ici.',
+                      message:
+                          'Les patients à qui vous avez prescrit une ordonnance APHYA apparaissent ici.',
                     ),
                   for (final p in items) ...[
                     AppCard(
-                      onTap: () => Navigator.of(context).push(MaterialPageRoute(
-                        builder: (_) => DossierView(patientId: p['id'] as int),
-                      )),
+                      onTap: () => Navigator.of(context).push(
+                        MaterialPageRoute(
+                          builder: (_) =>
+                              DossierView(patientId: p['id'] as int),
+                        ),
+                      ),
                       child: Row(
                         children: [
                           InitialsAvatar(_initials(p['name'] as String)),
@@ -218,21 +281,38 @@ class _DoctorPatientsViewState extends State<DoctorPatientsView> {
                             child: Column(
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
-                                Text(p['name'] as String, style: const TextStyle(fontWeight: FontWeight.w800)),
+                                Text(
+                                  p['name'] as String,
+                                  style: const TextStyle(
+                                    fontWeight: FontWeight.w800,
+                                  ),
+                                ),
                                 Text(
                                   [
                                     '${p['prescriptions']} ordonnance(s)',
-                                    if ((p['last'] as String).isNotEmpty) 'dernière le ${p['last']}',
+                                    if ((p['last'] as String).isNotEmpty)
+                                      'dernière le ${p['last']}',
                                   ].join(' · '),
-                                  style: const TextStyle(color: AppColors.textSecondary, fontSize: 12.5),
+                                  style: const TextStyle(
+                                    color: AppColors.textSecondary,
+                                    fontSize: 12.5,
+                                  ),
                                 ),
                                 if ((p['allergies'] as List).isNotEmpty)
-                                  Text('Allergies : ${(p['allergies'] as List).join(', ')}',
-                                      style: const TextStyle(color: AppColors.danger, fontSize: 12.5)),
+                                  Text(
+                                    'Allergies : ${(p['allergies'] as List).join(', ')}',
+                                    style: const TextStyle(
+                                      color: AppColors.danger,
+                                      fontSize: 12.5,
+                                    ),
+                                  ),
                               ],
                             ),
                           ),
-                          const Icon(Icons.chevron_right, color: AppColors.textHint),
+                          const Icon(
+                            Icons.chevron_right,
+                            color: AppColors.textHint,
+                          ),
                         ],
                       ),
                     ),
@@ -310,10 +390,13 @@ class _NewPrescriptionViewState extends State<NewPrescriptionView> {
   @override
   void initState() {
     super.initState();
-    SessionScope.read(context).api.get('doctor/prescriptions/new/').then(
-      (m) => setState(() => _meta = m),
-      onError: (Object e) => setState(() => _error = e is ApiException ? e.message : '$e'),
-    );
+    SessionScope.read(context).api
+        .get('doctor/prescriptions/new/')
+        .then(
+          (m) => setState(() => _meta = m),
+          onError: (Object e) =>
+              setState(() => _error = e is ApiException ? e.message : '$e'),
+        );
   }
 
   @override
@@ -333,7 +416,9 @@ class _NewPrescriptionViewState extends State<NewPrescriptionView> {
     _debounce = Timer(const Duration(milliseconds: 400), () async {
       if (q.trim().length < 3) return setState(() => _found = const []);
       try {
-        final res = await SessionScope.read(context).api.get('doctor/patients/', query: {'scope': 'all', 'q': q.trim()});
+        final res = await SessionScope.read(
+          context,
+        ).api.get('doctor/patients/', query: {'scope': 'all', 'q': q.trim()});
         if (mounted) setState(() => _found = listOf(res['items']));
       } on ApiException catch (_) {}
     });
@@ -343,10 +428,13 @@ class _NewPrescriptionViewState extends State<NewPrescriptionView> {
     _debounce?.cancel();
     _debounce = Timer(const Duration(milliseconds: 450), () async {
       try {
-        final res = await SessionScope.read(context).api.get('doctor/drug-check/', query: {
-          'q': item.name.text.trim(),
-          if (_patient != null) 'patient': '${_patient!['id']}',
-        });
+        final res = await SessionScope.read(context).api.get(
+          'doctor/drug-check/',
+          query: {
+            'q': item.name.text.trim(),
+            if (_patient != null) 'patient': '${_patient!['id']}',
+          },
+        );
         if (!mounted) return;
         setState(() {
           item.suggestions = (res['suggestions'] as List).cast<String>();
@@ -365,7 +453,10 @@ class _NewPrescriptionViewState extends State<NewPrescriptionView> {
     try {
       final res = await api.post('doctor/prescriptions/new/', {
         if (!_external && _patient != null) 'patient_id': _patient!['id'],
-        if (_external) ...{'patient_name_ext': _extName.text.trim(), 'patient_phone_ext': _extPhone.text.trim()},
+        if (_external) ...{
+          'patient_name_ext': _extName.text.trim(),
+          'patient_phone_ext': _extPhone.text.trim(),
+        },
         'items': [for (final i in _items) i.toJson()],
         'confirm_allergy': confirm,
       });
@@ -383,9 +474,14 @@ class _NewPrescriptionViewState extends State<NewPrescriptionView> {
             title: const Text('Alerte allergie'),
             content: Text(alerts.join('\n')),
             actions: [
-              TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('Modifier')),
+              TextButton(
+                onPressed: () => Navigator.pop(c, false),
+                child: const Text('Modifier'),
+              ),
               FilledButton(
-                style: FilledButton.styleFrom(backgroundColor: AppColors.danger),
+                style: FilledButton.styleFrom(
+                  backgroundColor: AppColors.danger,
+                ),
                 onPressed: () => Navigator.pop(c, true),
                 child: const Text('Prescrire malgré tout'),
               ),
@@ -411,19 +507,36 @@ class _NewPrescriptionViewState extends State<NewPrescriptionView> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(_patient!['name'] as String, style: const TextStyle(fontWeight: FontWeight.w800)),
-                  Text([_patient!['phone'], _patient!['city']].where((s) => (s as String).isNotEmpty).join(' · '),
-                      style: const TextStyle(color: AppColors.textSecondary)),
+                  Text(
+                    _patient!['name'] as String,
+                    style: const TextStyle(fontWeight: FontWeight.w800),
+                  ),
+                  Text(
+                    [
+                      _patient!['phone'],
+                      _patient!['city'],
+                    ].where((s) => (s as String).isNotEmpty).join(' · '),
+                    style: const TextStyle(color: AppColors.textSecondary),
+                  ),
                   Text(
                     allergies.isNotEmpty
                         ? 'Allergies : ${allergies.join(', ')}'
-                        : (_patient!['allergies_known'] == true ? 'Aucune allergie' : 'Allergies non renseignées'),
-                    style: TextStyle(color: allergies.isNotEmpty ? AppColors.danger : AppColors.textSecondary),
+                        : (_patient!['allergies_known'] == true
+                              ? 'Aucune allergie'
+                              : 'Allergies non renseignées'),
+                    style: TextStyle(
+                      color: allergies.isNotEmpty
+                          ? AppColors.danger
+                          : AppColors.textSecondary,
+                    ),
                   ),
                 ],
               ),
             ),
-            TextButton(onPressed: () => setState(() => _patient = null), child: const Text('Changer')),
+            TextButton(
+              onPressed: () => setState(() => _patient = null),
+              child: const Text('Changer'),
+            ),
           ],
         ),
       );
@@ -441,12 +554,17 @@ class _NewPrescriptionViewState extends State<NewPrescriptionView> {
         ),
         const SizedBox(height: 10),
         if (_external) ...[
-          TextField(controller: _extName, decoration: const InputDecoration(labelText: 'Nom du patient')),
+          TextField(
+            controller: _extName,
+            decoration: const InputDecoration(labelText: 'Nom du patient'),
+          ),
           const SizedBox(height: 10),
           TextField(
             controller: _extPhone,
             keyboardType: TextInputType.phone,
-            decoration: const InputDecoration(labelText: 'Téléphone (facultatif)'),
+            decoration: const InputDecoration(
+              labelText: 'Téléphone (facultatif)',
+            ),
           ),
         ] else ...[
           TextField(
@@ -460,7 +578,12 @@ class _NewPrescriptionViewState extends State<NewPrescriptionView> {
           for (final p in _found)
             ListTile(
               title: Text(p['name'] as String),
-              subtitle: Text([p['phone'], p['city']].where((s) => (s as String).isNotEmpty).join(' · ')),
+              subtitle: Text(
+                [
+                  p['phone'],
+                  p['city'],
+                ].where((s) => (s as String).isNotEmpty).join(' · '),
+              ),
               onTap: () => setState(() {
                 _patient = p;
                 _found = const [];
@@ -481,7 +604,10 @@ class _NewPrescriptionViewState extends State<NewPrescriptionView> {
         children: [
           Row(
             children: [
-              Text('Médicament ${n + 1}', style: const TextStyle(fontWeight: FontWeight.w800)),
+              Text(
+                'Médicament ${n + 1}',
+                style: const TextStyle(fontWeight: FontWeight.w800),
+              ),
               const Spacer(),
               if (_items.length > 1)
                 IconButton(
@@ -494,7 +620,10 @@ class _NewPrescriptionViewState extends State<NewPrescriptionView> {
           TextField(
             controller: item.name,
             onChanged: (_) => _checkDrug(item),
-            decoration: const InputDecoration(labelText: 'Médicament', hintText: 'Doliprane 500 mg'),
+            decoration: const InputDecoration(
+              labelText: 'Médicament',
+              hintText: 'Doliprane 500 mg',
+            ),
           ),
           if (item.suggestions.isNotEmpty)
             Wrap(
@@ -513,7 +642,13 @@ class _NewPrescriptionViewState extends State<NewPrescriptionView> {
           for (final a in item.alerts)
             Padding(
               padding: const EdgeInsets.only(top: 6),
-              child: Text(a, style: const TextStyle(color: AppColors.danger, fontWeight: FontWeight.w700)),
+              child: Text(
+                a,
+                style: const TextStyle(
+                  color: AppColors.danger,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
             ),
           const SizedBox(height: 10),
           Row(
@@ -522,7 +657,10 @@ class _NewPrescriptionViewState extends State<NewPrescriptionView> {
                 flex: 2,
                 child: TextField(
                   controller: item.dosage,
-                  decoration: const InputDecoration(labelText: 'Dose par prise', hintText: '1 comprimé'),
+                  decoration: const InputDecoration(
+                    labelText: 'Dose par prise',
+                    hintText: '1 comprimé',
+                  ),
                 ),
               ),
               const SizedBox(width: 10),
@@ -540,7 +678,11 @@ class _NewPrescriptionViewState extends State<NewPrescriptionView> {
             initialValue: item.frequency,
             decoration: const InputDecoration(labelText: 'Prises par jour'),
             items: [
-              for (final f in freqs) DropdownMenuItem(value: f['value'] as String, child: Text(f['label'] as String)),
+              for (final f in freqs)
+                DropdownMenuItem(
+                  value: f['value'] as String,
+                  child: Text(f['label'] as String),
+                ),
             ],
             onChanged: (v) => setState(() {
               item.frequency = v ?? '3';
@@ -551,7 +693,10 @@ class _NewPrescriptionViewState extends State<NewPrescriptionView> {
           const SizedBox(height: 10),
           TextField(
             controller: item.times,
-            decoration: const InputDecoration(labelText: 'Heures de prise', hintText: '08:00, 14:00, 20:00'),
+            decoration: const InputDecoration(
+              labelText: 'Heures de prise',
+              hintText: '08:00, 14:00, 20:00',
+            ),
           ),
           const SizedBox(height: 10),
           Row(
@@ -560,7 +705,9 @@ class _NewPrescriptionViewState extends State<NewPrescriptionView> {
                 child: TextField(
                   controller: item.days,
                   keyboardType: TextInputType.number,
-                  decoration: InputDecoration(labelText: 'Durée (jours, max ${_meta!['max_days']})'),
+                  decoration: InputDecoration(
+                    labelText: 'Durée (jours, max ${_meta!['max_days']})',
+                  ),
                 ),
               ),
               const SizedBox(width: 10),
@@ -571,7 +718,10 @@ class _NewPrescriptionViewState extends State<NewPrescriptionView> {
                   decoration: const InputDecoration(labelText: 'Moment'),
                   items: [
                     for (final m in meals)
-                      DropdownMenuItem(value: m['value'] as String, child: Text(m['label'] as String)),
+                      DropdownMenuItem(
+                        value: m['value'] as String,
+                        child: Text(m['label'] as String),
+                      ),
                   ],
                   onChanged: (v) => setState(() => item.meal = v ?? ''),
                 ),
@@ -581,7 +731,9 @@ class _NewPrescriptionViewState extends State<NewPrescriptionView> {
           const SizedBox(height: 10),
           TextField(
             controller: item.instructions,
-            decoration: const InputDecoration(labelText: 'Consignes (facultatif)'),
+            decoration: const InputDecoration(
+              labelText: 'Consignes (facultatif)',
+            ),
           ),
         ],
       ),
@@ -600,23 +752,34 @@ class _NewPrescriptionViewState extends State<NewPrescriptionView> {
                 const SectionTitle('Patient'),
                 _patientBlock(),
                 const SectionTitle('Médicaments'),
-                for (final (n, item) in _items.indexed) ...[_itemCard(n, item), const SizedBox(height: 10)],
+                for (final (n, item) in _items.indexed) ...[
+                  _itemCard(n, item),
+                  const SizedBox(height: 10),
+                ],
                 if (_items.length < 20)
                   OutlinedButton.icon(
                     onPressed: () => setState(() => _items.add(_Item())),
                     icon: const Icon(Icons.add),
                     label: const Text('Ajouter un médicament'),
                   ),
-                if (_error != null) ...[const SizedBox(height: 14), ErrorBox(_error!)],
+                if (_error != null) ...[
+                  const SizedBox(height: 14),
+                  ErrorBox(_error!),
+                ],
                 const SizedBox(height: 16),
                 FilledButton(
                   onPressed: _busy ? null : () => _submit(),
-                  child: Text(_busy ? 'Envoi…' : "Enregistrer et envoyer l'ordonnance"),
+                  child: Text(
+                    _busy ? 'Envoi…' : "Enregistrer et envoyer l'ordonnance",
+                  ),
                 ),
                 const SizedBox(height: 8),
                 const Text(
                   "Le patient APHYA est notifié. Il présente le code de l'ordonnance en pharmacie et peut lancer le suivi de ses prises.",
-                  style: TextStyle(color: AppColors.textSecondary, fontSize: 12.5),
+                  style: TextStyle(
+                    color: AppColors.textSecondary,
+                    fontSize: 12.5,
+                  ),
                 ),
               ],
             ),

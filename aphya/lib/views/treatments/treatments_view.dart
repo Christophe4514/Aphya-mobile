@@ -27,14 +27,18 @@ class TreatmentsView extends StatelessWidget {
           return PageList(
             top: 4,
             children: [
-              if (rate != null || active.isNotEmpty) _Summary(rate: rate, active: active.length),
+              if (rate != null || active.isNotEmpty)
+                _Summary(rate: rate, active: active.length),
               for (final rx in startable) ...[
                 const SizedBox(height: 12),
                 _StartCard(rx: rx, onDone: reload),
               ],
               SectionTitle("Aujourd'hui"),
               if (today.isEmpty)
-                const EmptyState(icon: Icons.event_available_rounded, title: 'Aucune prise prévue')
+                const EmptyState(
+                  icon: Icons.event_available_rounded,
+                  title: 'Aucune prise prévue',
+                )
               else
                 AppCard(
                   padding: EdgeInsets.zero,
@@ -49,7 +53,10 @@ class TreatmentsView extends StatelessWidget {
                 ),
               const SectionTitle('Traitements en cours'),
               if (active.isEmpty)
-                const EmptyState(icon: Icons.medication_outlined, title: 'Aucun traitement en cours')
+                const EmptyState(
+                  icon: Icons.medication_outlined,
+                  title: 'Aucun traitement en cours',
+                )
               else
                 for (final s in active) ...[
                   _ScheduleCard(schedule: s, onChanged: reload),
@@ -64,14 +71,22 @@ class TreatmentsView extends StatelessWidget {
                       for (final (i, s) in done.indexed) ...[
                         if (i > 0) const Divider(height: 1, indent: 16),
                         ListTile(
-                          title: Text(s['medication'] as String, style: const TextStyle(fontWeight: FontWeight.w700)),
+                          title: Text(
+                            s['medication'] as String,
+                            style: const TextStyle(fontWeight: FontWeight.w700),
+                          ),
                           subtitle: Text(
                             (s['stop_reason'] as String).isNotEmpty
                                 ? 'Arrêté : ${s['stop_reason']}'
                                 : '${s['start']} → ${s['end']}',
                           ),
-                          trailing: Text('${s['done']}/${s['total']}',
-                              style: const TextStyle(color: AppColors.textSecondary, fontWeight: FontWeight.w700)),
+                          trailing: Text(
+                            '${s['done']}/${s['total']}',
+                            style: const TextStyle(
+                              color: AppColors.textSecondary,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
                         ),
                       ],
                     ],
@@ -113,7 +128,11 @@ class _Summary extends StatelessWidget {
               Center(
                 child: Text(
                   rate is num ? '$rate%' : '—',
-                  style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w800, fontSize: 15),
+                  style: const TextStyle(
+                    color: Colors.white,
+                    fontWeight: FontWeight.w800,
+                    fontSize: 15,
+                  ),
                 ),
               ),
             ],
@@ -124,10 +143,18 @@ class _Summary extends StatelessWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              const Text('Prises respectées',
-                  style: TextStyle(color: Colors.white, fontWeight: FontWeight.w800, fontSize: 16)),
-              Text('$active traitement${active > 1 ? 's' : ''} en cours',
-                  style: TextStyle(color: Colors.white.withValues(alpha: 0.8))),
+              const Text(
+                'Prises respectées',
+                style: TextStyle(
+                  color: Colors.white,
+                  fontWeight: FontWeight.w800,
+                  fontSize: 16,
+                ),
+              ),
+              Text(
+                '$active traitement${active > 1 ? 's' : ''} en cours',
+                style: TextStyle(color: Colors.white.withValues(alpha: 0.8)),
+              ),
             ],
           ),
         ),
@@ -187,20 +214,34 @@ class _IntakeRowState extends State<_IntakeRow> {
               color: color.withValues(alpha: 0.1),
               borderRadius: BorderRadius.circular(12),
             ),
-            child: Text(t['time'] as String,
-                textAlign: TextAlign.center,
-                style: TextStyle(color: color, fontWeight: FontWeight.w800, fontSize: 13)),
+            child: Text(
+              t['time'] as String,
+              textAlign: TextAlign.center,
+              style: TextStyle(
+                color: color,
+                fontWeight: FontWeight.w800,
+                fontSize: 13,
+              ),
+            ),
           ),
           const SizedBox(width: 12),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(t['medication'] as String, style: const TextStyle(fontWeight: FontWeight.w800)),
                 Text(
-                  pending ? (t['dosage'] as String) : t['status_label'] as String,
-                  style: TextStyle(color: pending ? AppColors.textSecondary : color, fontSize: 12.5,
-                      fontWeight: pending ? FontWeight.w500 : FontWeight.w700),
+                  t['medication'] as String,
+                  style: const TextStyle(fontWeight: FontWeight.w800),
+                ),
+                Text(
+                  pending
+                      ? (t['dosage'] as String)
+                      : t['status_label'] as String,
+                  style: TextStyle(
+                    color: pending ? AppColors.textSecondary : color,
+                    fontSize: 12.5,
+                    fontWeight: pending ? FontWeight.w500 : FontWeight.w700,
+                  ),
                 ),
               ],
             ),
@@ -209,16 +250,24 @@ class _IntakeRowState extends State<_IntakeRow> {
             IconButton(
               tooltip: 'Pas prise',
               onPressed: _busy ? null : () => _record('skipped'),
-              icon: const Icon(Icons.close_rounded, color: AppColors.textSecondary),
+              icon: const Icon(
+                Icons.close_rounded,
+                color: AppColors.textSecondary,
+              ),
             ),
             FilledButton(
               onPressed: _busy ? null : () => _record('taken'),
-              style: FilledButton.styleFrom(minimumSize: const Size(0, 40), padding: const EdgeInsets.symmetric(horizontal: 14)),
+              style: FilledButton.styleFrom(
+                minimumSize: const Size(0, 40),
+                padding: const EdgeInsets.symmetric(horizontal: 14),
+              ),
               child: const Text('Prise'),
             ),
           ] else
             Icon(
-              status == 'taken' ? Icons.check_circle_rounded : Icons.remove_circle_outline_rounded,
+              status == 'taken'
+                  ? Icons.check_circle_rounded
+                  : Icons.remove_circle_outline_rounded,
               color: color,
             ),
         ],
@@ -233,12 +282,15 @@ class _ScheduleCard extends StatelessWidget {
   final Map<String, dynamic> schedule;
   final Future<void> Function() onChanged;
 
-  Future<void> _post(BuildContext context, String path, Map<String, dynamic> body) async {
+  Future<void> _post(
+    BuildContext context,
+    String path,
+    Map<String, dynamic> body,
+  ) async {
     try {
-      final res = await SessionScope.read(context).api.post(
-        'patient/treatments/schedule/${schedule['id']}/$path/',
-        body,
-      );
+      final res = await SessionScope.read(
+        context,
+      ).api.post('patient/treatments/schedule/${schedule['id']}/$path/', body);
       if (context.mounted) showMessage(context, res['detail'] as String);
       await onChanged();
     } on ApiException catch (e) {
@@ -255,10 +307,15 @@ class _ScheduleCard extends StatelessWidget {
         content: TextField(
           controller: reason,
           autofocus: true,
-          decoration: const InputDecoration(hintText: 'Pourquoi ? (votre médecin est informé)'),
+          decoration: const InputDecoration(
+            hintText: 'Pourquoi ? (votre médecin est informé)',
+          ),
         ),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('Annuler')),
+          TextButton(
+            onPressed: () => Navigator.pop(c, false),
+            child: const Text('Annuler'),
+          ),
           FilledButton(
             style: FilledButton.styleFrom(backgroundColor: AppColors.danger),
             onPressed: () => Navigator.pop(c, true),
@@ -290,15 +347,32 @@ class _ScheduleCard extends StatelessWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(s['medication'] as String, style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 15.5)),
                     Text(
-                      [s['dosage'], if ((s['doctor'] as String).isNotEmpty) s['doctor']].join(' · '),
-                      style: const TextStyle(color: AppColors.textSecondary, fontSize: 12.5),
+                      s['medication'] as String,
+                      style: const TextStyle(
+                        fontWeight: FontWeight.w800,
+                        fontSize: 15.5,
+                      ),
+                    ),
+                    Text(
+                      [
+                        s['dosage'],
+                        if ((s['doctor'] as String).isNotEmpty) s['doctor'],
+                      ].join(' · '),
+                      style: const TextStyle(
+                        color: AppColors.textSecondary,
+                        fontSize: 12.5,
+                      ),
                     ),
                   ],
                 ),
               ),
-              if (reminders) const Tag('Rappels', icon: Icons.notifications_active_rounded, color: AppColors.success),
+              if (reminders)
+                const Tag(
+                  'Rappels',
+                  icon: Icons.notifications_active_rounded,
+                  color: AppColors.success,
+                ),
             ],
           ),
           if (times.isNotEmpty) ...[
@@ -306,7 +380,9 @@ class _ScheduleCard extends StatelessWidget {
             Wrap(
               spacing: 6,
               runSpacing: 6,
-              children: [for (final t in times) Tag(t, icon: Icons.schedule_rounded)],
+              children: [
+                for (final t in times) Tag(t, icon: Icons.schedule_rounded),
+              ],
             ),
           ],
           const SizedBox(height: 12),
@@ -321,12 +397,24 @@ class _ScheduleCard extends StatelessWidget {
           const SizedBox(height: 6),
           Row(
             children: [
-              Text('${s['done']} / ${s['total']} prises',
-                  style: const TextStyle(color: AppColors.textSecondary, fontSize: 12.5, fontWeight: FontWeight.w600)),
+              Text(
+                '${s['done']} / ${s['total']} prises',
+                style: const TextStyle(
+                  color: AppColors.textSecondary,
+                  fontSize: 12.5,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
               const Spacer(),
               if ((s['next'] as String).isNotEmpty)
-                Text('Prochaine : ${s['next']}',
-                    style: const TextStyle(color: AppColors.primary, fontSize: 12.5, fontWeight: FontWeight.w700)),
+                Text(
+                  'Prochaine : ${s['next']}',
+                  style: const TextStyle(
+                    color: AppColors.primary,
+                    fontSize: 12.5,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
             ],
           ),
           const SizedBox(height: 10),
@@ -334,10 +422,20 @@ class _ScheduleCard extends StatelessWidget {
             children: [
               Expanded(
                 child: OutlinedButton.icon(
-                  onPressed: () => _post(context, 'reminders', {'enabled': !reminders}),
-                  style: OutlinedButton.styleFrom(minimumSize: const Size(0, 42)),
-                  icon: Icon(reminders ? Icons.notifications_off_outlined : Icons.notifications_active_outlined, size: 18),
-                  label: Text(reminders ? 'Couper les rappels' : 'Activer les rappels'),
+                  onPressed: () =>
+                      _post(context, 'reminders', {'enabled': !reminders}),
+                  style: OutlinedButton.styleFrom(
+                    minimumSize: const Size(0, 42),
+                  ),
+                  icon: Icon(
+                    reminders
+                        ? Icons.notifications_off_outlined
+                        : Icons.notifications_active_outlined,
+                    size: 18,
+                  ),
+                  label: Text(
+                    reminders ? 'Couper les rappels' : 'Activer les rappels',
+                  ),
                 ),
               ),
               const SizedBox(width: 8),
@@ -348,7 +446,10 @@ class _ScheduleCard extends StatelessWidget {
                   side: const BorderSide(color: AppColors.border),
                   minimumSize: const Size(42, 42),
                 ),
-                icon: const Icon(Icons.stop_circle_outlined, color: AppColors.danger),
+                icon: const Icon(
+                  Icons.stop_circle_outlined,
+                  color: AppColors.danger,
+                ),
               ),
             ],
           ),
@@ -396,10 +497,15 @@ class _StartCard extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text('Ordonnance de ${rx['doctor']}', style: const TextStyle(fontWeight: FontWeight.w800)),
+          Text(
+            'Ordonnance de ${rx['doctor']}',
+            style: const TextStyle(fontWeight: FontWeight.w800),
+          ),
           const SizedBox(height: 4),
-          Text(items.map((i) => i['name']).join(', '),
-              style: const TextStyle(color: AppColors.textBody, fontSize: 13)),
+          Text(
+            items.map((i) => i['name']).join(', '),
+            style: const TextStyle(color: AppColors.textBody, fontSize: 13),
+          ),
           const SizedBox(height: 10),
           FilledButton.icon(
             onPressed: () => _start(context),

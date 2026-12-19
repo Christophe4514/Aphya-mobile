@@ -142,17 +142,28 @@ class _OfferCard extends StatelessWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(ph['name'] as String, style: const TextStyle(fontWeight: FontWeight.w800)),
                     Text(
-                      (ph['address'] as String).isEmpty ? 'Adresse non renseignée' : ph['address'] as String,
-                      style: const TextStyle(color: AppColors.textSecondary, fontSize: 12.5),
+                      ph['name'] as String,
+                      style: const TextStyle(fontWeight: FontWeight.w800),
+                    ),
+                    Text(
+                      (ph['address'] as String).isEmpty
+                          ? 'Adresse non renseignée'
+                          : ph['address'] as String,
+                      style: const TextStyle(
+                        color: AppColors.textSecondary,
+                        fontSize: 12.5,
+                      ),
                     ),
                   ],
                 ),
               ),
               Text(
                 offer['price_label'] as String,
-                style: const TextStyle(fontWeight: FontWeight.w800, color: AppColors.primary),
+                style: const TextStyle(
+                  fontWeight: FontWeight.w800,
+                  color: AppColors.primary,
+                ),
               ),
             ],
           ),
@@ -160,12 +171,21 @@ class _OfferCard extends StatelessWidget {
           Row(
             children: [
               StatusDot(
-                ph['is_open'] == true ? ph['status'] as String : 'Fermé ou horaires non renseignés',
-                color: ph['is_open'] == true ? AppColors.success : AppColors.textSecondary,
+                ph['is_open'] == true
+                    ? ph['status'] as String
+                    : 'Fermé ou horaires non renseignés',
+                color: ph['is_open'] == true
+                    ? AppColors.success
+                    : AppColors.textSecondary,
               ),
               const Spacer(),
-              Text('${offer['available']} en stock',
-                  style: const TextStyle(color: AppColors.textSecondary, fontSize: 12.5)),
+              Text(
+                '${offer['available']} en stock',
+                style: const TextStyle(
+                  color: AppColors.textSecondary,
+                  fontSize: 12.5,
+                ),
+              ),
             ],
           ),
           const SizedBox(height: 10),
@@ -202,7 +222,10 @@ class _QuantitySheetState extends State<_QuantitySheet> {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            const Text('Quantité', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 17)),
+            const Text(
+              'Quantité',
+              style: TextStyle(fontWeight: FontWeight.w800, fontSize: 17),
+            ),
             const SizedBox(height: 12),
             Row(
               mainAxisAlignment: MainAxisAlignment.center,
@@ -213,18 +236,29 @@ class _QuantitySheetState extends State<_QuantitySheet> {
                 ),
                 SizedBox(
                   width: 70,
-                  child: Text('$_qty', textAlign: TextAlign.center,
-                      style: const TextStyle(fontSize: 24, fontWeight: FontWeight.w800)),
+                  child: Text(
+                    '$_qty',
+                    textAlign: TextAlign.center,
+                    style: const TextStyle(
+                      fontSize: 24,
+                      fontWeight: FontWeight.w800,
+                    ),
+                  ),
                 ),
                 IconButton.outlined(
-                  onPressed: _qty < widget.max ? () => setState(() => _qty++) : null,
+                  onPressed: _qty < widget.max
+                      ? () => setState(() => _qty++)
+                      : null,
                   icon: const Icon(Icons.add),
                 ),
               ],
             ),
             const SizedBox(height: 10),
-            Text('Total : ${formatF(widget.price * _qty)}',
-                textAlign: TextAlign.center, style: const TextStyle(fontWeight: FontWeight.w700)),
+            Text(
+              'Total : ${formatF(widget.price * _qty)}',
+              textAlign: TextAlign.center,
+              style: const TextStyle(fontWeight: FontWeight.w700),
+            ),
             const SizedBox(height: 16),
             FilledButton(
               onPressed: () => Navigator.pop(context, _qty),

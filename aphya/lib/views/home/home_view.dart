@@ -37,16 +37,46 @@ class HomeView extends StatelessWidget {
         final dossier = data['dossier'] as Map<String, dynamic>;
         final female = session.user?.isFemale ?? false;
         final shortcuts = <(IconData, String, VoidCallback)>[
-          (Icons.description_rounded, 'Ordonnances', () => _push(context, const PrescriptionsView())),
-          (Icons.alarm_rounded, 'Traitements', () => _push(context, const TreatmentsView())),
-          (Icons.folder_shared_rounded, 'Aphya Core', () => _push(context, const DossierView(standalone: true))),
-          (Icons.near_me_rounded, 'Aphya Find', () => _push(context, const FindView(standalone: true))),
-          if (female) (Icons.calendar_month_rounded, 'Mon cycle', () => _push(context, const CycleView())),
-          (Icons.smart_toy_rounded, 'Aphya Bot', () => _push(context, const BotView(standalone: true))),
+          (
+            Icons.description_rounded,
+            'Ordonnances',
+            () => _push(context, const PrescriptionsView()),
+          ),
+          (
+            Icons.alarm_rounded,
+            'Traitements',
+            () => _push(context, const TreatmentsView()),
+          ),
+          if (female)
+            (
+              Icons.calendar_month_rounded,
+              'Mon cycle',
+              () => _push(context, const CycleView()),
+            ),
+        ];
+        final modules = <_Module>[
+          _Module(Icons.folder_shared_rounded, 'Core', const [
+            Color(0xFF2563EB),
+            Color(0xFF1E3A8A),
+          ], () => _push(context, const DossierView(standalone: true))),
+          _Module(Icons.medication_rounded, 'Pharma', const [
+            Color(0xFF0EA5E9),
+            Color(0xFF2563EB),
+          ], () => onOpenTab(1)),
+          _Module(Icons.near_me_rounded, 'Find', const [
+            Color(0xFF38BDF8),
+            Color(0xFF1D4ED8),
+          ], () => _push(context, const FindView(standalone: true))),
+          _Module(Icons.smart_toy_rounded, 'Bot', const [
+            Color(0xFF6366F1),
+            Color(0xFF1E3A8A),
+          ], () => _push(context, const BotView(standalone: true))),
         ];
         return PageList(
           top: 0,
           children: [
+            _Modules(modules: modules),
+            const SizedBox(height: 16),
             _QuickSearch(onSearch: (q) => onOpenTab(1, query: q)),
             const SizedBox(height: 14),
             const _SosCard(),
@@ -67,18 +97,28 @@ class HomeView extends StatelessWidget {
                       _Row(
                         icon: Icons.shopping_bag_rounded,
                         title: 'Commande #${o['id']}',
-                        subtitle: '${o['pharmacy']} · ${formatF(o['total'] as num)}',
-                        tag: orderStatusShort(o['status'] as String, o['status_label'] as String),
+                        subtitle:
+                            '${o['pharmacy']} · ${formatF(o['total'] as num)}',
+                        tag: orderStatusShort(
+                          o['status'] as String,
+                          o['status_label'] as String,
+                        ),
                         color: orderStatusColor(o['status'] as String),
-                        onTap: () => _push(context, OrderDetailView(orderId: o['id'] as int)),
+                        onTap: () => _push(
+                          context,
+                          OrderDetailView(orderId: o['id'] as int),
+                        ),
                       ),
                     ],
                     for (final (i, rx) in prescriptions.indexed) ...[
-                      if (i > 0 || orders.isNotEmpty) const Divider(height: 1, indent: 66),
+                      if (i > 0 || orders.isNotEmpty)
+                        const Divider(height: 1, indent: 66),
                       _Row(
                         icon: Icons.description_rounded,
                         title: rx['doctor'] as String,
-                        subtitle: (listOf(rx['items'])).map((it) => it['name']).join(', '),
+                        subtitle: (listOf(
+                          rx['items'],
+                        )).map((it) => it['name']).join(', '),
                         tag: 'À servir',
                         color: AppColors.primary,
                         onTap: () => _push(context, const PrescriptionsView()),
@@ -138,7 +178,10 @@ class _QuickSearchState extends State<_QuickSearch> {
             borderRadius: BorderRadius.circular(14),
             borderSide: BorderSide.none,
           ),
-          prefixIcon: const Icon(Icons.search_rounded, color: AppColors.textHint),
+          prefixIcon: const Icon(
+            Icons.search_rounded,
+            color: AppColors.textHint,
+          ),
         ),
       ),
       const SizedBox(height: 10),
@@ -156,6 +199,88 @@ class _QuickSearchState extends State<_QuickSearch> {
   );
 }
 
+/// Un module APHYA : icône sur dégradé, « Aphya » + nom.
+class _Module {
+  const _Module(this.icon, this.name, this.colors, this.onTap);
+
+  final IconData icon;
+  final String name;
+  final List<Color> colors;
+  final VoidCallback onTap;
+}
+
+/// Les 4 modules APHYA, juste sous le nom : Core, Pharma, Find, Bot.
+class _Modules extends StatelessWidget {
+  const _Modules({required this.modules});
+
+  final List<_Module> modules;
+
+  @override
+  Widget build(BuildContext context) => Row(
+    children: [
+      for (final (i, m) in modules.indexed) ...[
+        if (i > 0) const SizedBox(width: 10),
+        Expanded(
+          child: Semantics(
+            button: true,
+            label: 'Aphya ${m.name}',
+            child: GestureDetector(
+              onTap: m.onTap,
+              child: Column(
+                children: [
+                  ConstrainedBox(
+                    constraints: const BoxConstraints(maxWidth: 84),
+                    child: AspectRatio(
+                      aspectRatio: 1,
+                      child: Container(
+                        decoration: BoxDecoration(
+                          borderRadius: BorderRadius.circular(22),
+                          gradient: LinearGradient(
+                            begin: Alignment.topLeft,
+                            end: Alignment.bottomRight,
+                            colors: m.colors,
+                          ),
+                          boxShadow: [
+                            BoxShadow(
+                              color: m.colors.first.withValues(alpha: 0.30),
+                              blurRadius: 14,
+                              offset: const Offset(0, 6),
+                            ),
+                          ],
+                        ),
+                        child: Icon(m.icon, color: Colors.white, size: 30),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 7),
+                  const Text(
+                    'APHYA',
+                    style: TextStyle(
+                      fontSize: 9.5,
+                      letterSpacing: 1,
+                      fontWeight: FontWeight.w800,
+                      color: AppColors.textHint,
+                    ),
+                  ),
+                  Text(
+                    m.name,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                      fontWeight: FontWeight.w800,
+                      fontSize: 13.5,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ],
+    ],
+  );
+}
+
 class _Shortcuts extends StatelessWidget {
   const _Shortcuts({required this.items});
 
@@ -164,7 +289,7 @@ class _Shortcuts extends StatelessWidget {
   @override
   Widget build(BuildContext context) => LayoutBuilder(
     builder: (context, c) {
-      final cols = c.maxWidth >= 560 ? 6 : 3;
+      final cols = items.length.clamp(1, c.maxWidth >= 560 ? 6 : 3);
       final w = (c.maxWidth - 10 * (cols - 1)) / cols;
       return Wrap(
         spacing: 10,
@@ -175,7 +300,10 @@ class _Shortcuts extends StatelessWidget {
               width: w,
               child: AppCard(
                 onTap: onTap,
-                padding: const EdgeInsets.symmetric(vertical: 14, horizontal: 6),
+                padding: const EdgeInsets.symmetric(
+                  vertical: 14,
+                  horizontal: 6,
+                ),
                 child: Column(
                   children: [
                     IconTile(icon, size: 42),
@@ -184,7 +312,10 @@ class _Shortcuts extends StatelessWidget {
                       label,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 12.5),
+                      style: const TextStyle(
+                        fontWeight: FontWeight.w700,
+                        fontSize: 12.5,
+                      ),
                     ),
                   ],
                 ),
@@ -226,10 +357,21 @@ class _Row extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(title, maxLines: 1, overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(fontWeight: FontWeight.w800)),
-                Text(subtitle, maxLines: 1, overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(color: AppColors.textSecondary, fontSize: 12.5)),
+                Text(
+                  title,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(fontWeight: FontWeight.w800),
+                ),
+                Text(
+                  subtitle,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                    color: AppColors.textSecondary,
+                    fontSize: 12.5,
+                  ),
+                ),
               ],
             ),
           ),
@@ -271,8 +413,13 @@ class _PassCard extends StatelessWidget {
                     color: const Color(0xFF60A5FA),
                   ),
                   Center(
-                    child: Text('$percent%',
-                        style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w800)),
+                    child: Text(
+                      '$percent%',
+                      style: const TextStyle(
+                        color: Colors.white,
+                        fontWeight: FontWeight.w800,
+                      ),
+                    ),
                   ),
                 ],
               ),
@@ -282,17 +429,21 @@ class _PassCard extends StatelessWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  const Text('Pass santé APHYA',
-                      style: TextStyle(
-                        fontFamily: AppTheme.titleFont,
-                        color: Colors.white,
-                        fontWeight: FontWeight.w800,
-                        fontSize: 18,
-                      )),
+                  const Text(
+                    'Pass santé APHYA',
+                    style: TextStyle(
+                      fontFamily: AppTheme.titleFont,
+                      color: Colors.white,
+                      fontWeight: FontWeight.w800,
+                      fontSize: 18,
+                    ),
+                  ),
                   const SizedBox(height: 2),
                   Text(
                     percent >= 100 ? 'Complet' : 'Compléter en 1 minute',
-                    style: TextStyle(color: Colors.white.withValues(alpha: 0.75)),
+                    style: TextStyle(
+                      color: Colors.white.withValues(alpha: 0.75),
+                    ),
                   ),
                 ],
               ),

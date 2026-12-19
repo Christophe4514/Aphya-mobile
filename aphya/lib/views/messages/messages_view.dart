@@ -33,7 +33,8 @@ class MessagesView extends StatelessWidget {
               const EmptyState(
                 icon: Icons.forum_outlined,
                 title: 'Aucune conversation',
-                message: 'Vous pouvez écrire aux personnes liées à une ordonnance APHYA.',
+                message:
+                    'Vous pouvez écrire aux personnes liées à une ordonnance APHYA.',
               )
             else
               AppCard(
@@ -44,7 +45,10 @@ class MessagesView extends StatelessWidget {
                       if (i > 0) const Divider(height: 1),
                       ListTile(
                         leading: InitialsAvatar(_initials(c['name'] as String)),
-                        title: Text(c['name'] as String, style: const TextStyle(fontWeight: FontWeight.w700)),
+                        title: Text(
+                          c['name'] as String,
+                          style: const TextStyle(fontWeight: FontWeight.w700),
+                        ),
                         subtitle: Text(
                           (c['last'] as String).isEmpty
                               ? 'Aucun message'
@@ -56,15 +60,30 @@ class MessagesView extends StatelessWidget {
                             ? CircleAvatar(
                                 radius: 11,
                                 backgroundColor: AppColors.primary,
-                                child: Text('${c['unread']}',
-                                    style: const TextStyle(color: Colors.white, fontSize: 11)),
+                                child: Text(
+                                  '${c['unread']}',
+                                  style: const TextStyle(
+                                    color: Colors.white,
+                                    fontSize: 11,
+                                  ),
+                                ),
                               )
-                            : Text(c['date'] as String,
-                                style: const TextStyle(fontSize: 11, color: AppColors.textHint)),
+                            : Text(
+                                c['date'] as String,
+                                style: const TextStyle(
+                                  fontSize: 11,
+                                  color: AppColors.textHint,
+                                ),
+                              ),
                         onTap: () async {
-                          await Navigator.of(context).push(MaterialPageRoute(
-                            builder: (_) => ThreadView(contactId: c['id'] as int, name: c['name'] as String),
-                          ));
+                          await Navigator.of(context).push(
+                            MaterialPageRoute(
+                              builder: (_) => ThreadView(
+                                contactId: c['id'] as int,
+                                name: c['name'] as String,
+                              ),
+                            ),
+                          );
                           reload();
                         },
                       ),
@@ -77,12 +96,19 @@ class MessagesView extends StatelessWidget {
       },
     );
     if (embedded) return SafeArea(child: body);
-    return Scaffold(appBar: AppBar(title: const Text('Messages')), body: body);
+    return Scaffold(
+      appBar: AppBar(title: const Text('Messages')),
+      body: body,
+    );
   }
 }
 
 String _initials(String name) {
-  final parts = name.replaceAll('Dr ', '').split(' ').where((p) => p.isNotEmpty).toList();
+  final parts = name
+      .replaceAll('Dr ', '')
+      .split(' ')
+      .where((p) => p.isNotEmpty)
+      .toList();
   if (parts.isEmpty) return '?';
   return parts.take(2).map((p) => p[0].toUpperCase()).join();
 }
@@ -146,7 +172,9 @@ class _ThreadViewState extends State<ThreadView> {
     if (text.isEmpty) return;
     setState(() => _sending = true);
     try {
-      _show(await SessionScope.read(context).api.post(_path, {'message': text}));
+      _show(
+        await SessionScope.read(context).api.post(_path, {'message': text}),
+      );
       _input.clear();
     } on ApiException catch (e) {
       if (mounted) showMessage(context, e.message);
@@ -163,13 +191,17 @@ class _ThreadViewState extends State<ThreadView> {
         children: [
           Expanded(
             child: _items == null
-                ? Center(child: _error == null ? const AphyaLoader() : Text(_error!))
+                ? Center(
+                    child: _error == null ? const AphyaLoader() : Text(_error!),
+                  )
                 : _items!.isEmpty
                 ? const Center(
                     child: Padding(
                       padding: EdgeInsets.all(24),
-                      child: Text('Écrivez le premier message.',
-                          style: TextStyle(color: AppColors.textSecondary)),
+                      child: Text(
+                        'Écrivez le premier message.',
+                        style: TextStyle(color: AppColors.textSecondary),
+                      ),
                     ),
                   )
                 : ListView.builder(
@@ -196,7 +228,10 @@ class _ThreadViewState extends State<ThreadView> {
                       maxLines: 4,
                       maxLength: 2000,
                       textCapitalization: TextCapitalization.sentences,
-                      decoration: const InputDecoration(hintText: 'Votre message', counterText: ''),
+                      decoration: const InputDecoration(
+                        hintText: 'Votre message',
+                        counterText: '',
+                      ),
                     ),
                   ),
                   const SizedBox(width: 6),
@@ -226,7 +261,9 @@ class _Bubble extends StatelessWidget {
     return Align(
       alignment: mine ? Alignment.centerRight : Alignment.centerLeft,
       child: Container(
-        constraints: BoxConstraints(maxWidth: MediaQuery.sizeOf(context).width * .78),
+        constraints: BoxConstraints(
+          maxWidth: MediaQuery.sizeOf(context).width * .78,
+        ),
         margin: const EdgeInsets.only(bottom: 8),
         padding: const EdgeInsets.fromLTRB(12, 9, 12, 7),
         decoration: BoxDecoration(
@@ -239,12 +276,18 @@ class _Bubble extends StatelessWidget {
           children: [
             SelectableText(
               m['text'] as String,
-              style: TextStyle(color: mine ? Colors.white : AppColors.textPrimary, height: 1.35),
+              style: TextStyle(
+                color: mine ? Colors.white : AppColors.textPrimary,
+                height: 1.35,
+              ),
             ),
             const SizedBox(height: 3),
             Text(
               '${m['date']}${mine && m['read'] == true ? ' · lu' : ''}',
-              style: TextStyle(fontSize: 10.5, color: mine ? Colors.white70 : AppColors.textHint),
+              style: TextStyle(
+                fontSize: 10.5,
+                color: mine ? Colors.white70 : AppColors.textHint,
+              ),
             ),
           ],
         ),

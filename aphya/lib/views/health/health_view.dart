@@ -48,7 +48,9 @@ class HealthView extends StatelessWidget {
                 MenuItem(
                   Icons.alarm_rounded,
                   'Traitements et rappels',
-                  subtitle: due > 0 ? '$due prise${due > 1 ? 's' : ''} à confirmer' : null,
+                  subtitle: due > 0
+                      ? '$due prise${due > 1 ? 's' : ''} à confirmer'
+                      : null,
                   badge: due,
                   onTap: () => push(const TreatmentsView()),
                 ),

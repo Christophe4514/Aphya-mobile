@@ -40,7 +40,9 @@ class _CartViewState extends State<CartView> {
       return;
     }
     try {
-      final data = await SessionScope.read(context).api.post('patient/cart/', cart.payload());
+      final data = await SessionScope.read(
+        context,
+      ).api.post('patient/cart/', cart.payload());
       if (!mounted) return;
       final missing = (data['missing'] as List? ?? const []).length;
       cart.syncFrom(data);
@@ -101,11 +103,18 @@ class _CartViewState extends State<CartView> {
       await showDialog<bool>(
         context: context,
         builder: (c) => AlertDialog(
-          icon: const Icon(Icons.warning_amber_rounded, color: AppColors.danger, size: 32),
+          icon: const Icon(
+            Icons.warning_amber_rounded,
+            color: AppColors.danger,
+            size: 32,
+          ),
           title: const Text('Alerte allergie'),
           content: Text(message),
           actions: [
-            TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('Annuler')),
+            TextButton(
+              onPressed: () => Navigator.pop(c, false),
+              child: const Text('Annuler'),
+            ),
             FilledButton(
               style: FilledButton.styleFrom(backgroundColor: AppColors.danger),
               onPressed: () => Navigator.pop(c, true),
@@ -137,8 +146,14 @@ class _CartViewState extends State<CartView> {
                 builder: (c) => AlertDialog(
                   title: const Text('Vider le panier ?'),
                   actions: [
-                    TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('Non')),
-                    FilledButton(onPressed: () => Navigator.pop(c, true), child: const Text('Vider')),
+                    TextButton(
+                      onPressed: () => Navigator.pop(c, false),
+                      child: const Text('Non'),
+                    ),
+                    FilledButton(
+                      onPressed: () => Navigator.pop(c, true),
+                      child: const Text('Vider'),
+                    ),
                   ],
                 ),
               );
@@ -162,7 +177,13 @@ class _CartViewState extends State<CartView> {
                     AppCard(
                       color: AppColors.warningSoft,
                       borderColor: const Color(0xFFFED7AA),
-                      child: Text(_error!, style: const TextStyle(color: AppColors.warning, fontWeight: FontWeight.w700)),
+                      child: Text(
+                        _error!,
+                        style: const TextStyle(
+                          color: AppColors.warning,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
                     ),
                     const SizedBox(height: 12),
                   ],
@@ -171,13 +192,21 @@ class _CartViewState extends State<CartView> {
                       padding: const EdgeInsets.only(bottom: 12),
                       child: Row(
                         children: [
-                          const Icon(Icons.info_outline_rounded, size: 18, color: AppColors.primary),
+                          const Icon(
+                            Icons.info_outline_rounded,
+                            size: 18,
+                            color: AppColors.primary,
+                          ),
                           const SizedBox(width: 8),
                           Expanded(
                             child: Text(
                               'Une réservation = une pharmacie. Vous avez ${groups.length} pharmacies : '
                               'réservez chacune séparément.',
-                              style: const TextStyle(color: AppColors.textSecondary, fontSize: 13, height: 1.4),
+                              style: const TextStyle(
+                                color: AppColors.textSecondary,
+                                fontSize: 13,
+                                height: 1.4,
+                              ),
                             ),
                           ),
                         ],
@@ -188,7 +217,9 @@ class _CartViewState extends State<CartView> {
                       lines: entry.value,
                       server: _server,
                       busy: _busyPharmacy == entry.key,
-                      onReserve: _busyPharmacy == null ? () => _reserve(entry.key) : null,
+                      onReserve: _busyPharmacy == null
+                          ? () => _reserve(entry.key)
+                          : null,
                     ),
                     const SizedBox(height: 16),
                   ],
@@ -212,15 +243,26 @@ class _Empty extends StatelessWidget {
         child: Container(
           width: 96,
           height: 96,
-          decoration: const BoxDecoration(color: AppColors.primarySoft, shape: BoxShape.circle),
-          child: const Icon(Icons.shopping_basket_outlined, size: 44, color: AppColors.primary),
+          decoration: const BoxDecoration(
+            color: AppColors.primarySoft,
+            shape: BoxShape.circle,
+          ),
+          child: const Icon(
+            Icons.shopping_basket_outlined,
+            size: 44,
+            color: AppColors.primary,
+          ),
         ),
       ),
       const SizedBox(height: 18),
       const Text(
         'Votre panier est vide',
         textAlign: TextAlign.center,
-        style: TextStyle(fontFamily: AppTheme.titleFont, fontSize: 20, fontWeight: FontWeight.w800),
+        style: TextStyle(
+          fontFamily: AppTheme.titleFont,
+          fontSize: 20,
+          fontWeight: FontWeight.w800,
+        ),
       ),
       const SizedBox(height: 6),
       const Text(
@@ -232,7 +274,9 @@ class _Empty extends StatelessWidget {
       Center(
         child: FilledButton.icon(
           onPressed: onSearch,
-          style: FilledButton.styleFrom(padding: const EdgeInsets.symmetric(horizontal: 26)),
+          style: FilledButton.styleFrom(
+            padding: const EdgeInsets.symmetric(horizontal: 26),
+          ),
           icon: const Icon(Icons.search_rounded),
           label: const Text('Chercher'),
         ),
@@ -274,10 +318,19 @@ class _PharmacyCart extends StatelessWidget {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text(lines.first.pharmacy, style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 15.5)),
+                      Text(
+                        lines.first.pharmacy,
+                        style: const TextStyle(
+                          fontWeight: FontWeight.w800,
+                          fontSize: 15.5,
+                        ),
+                      ),
                       Text(
                         '${lines.length} produit${lines.length > 1 ? 's' : ''} · $boxes boîte${boxes > 1 ? 's' : ''}',
-                        style: const TextStyle(color: AppColors.textSecondary, fontSize: 12.5),
+                        style: const TextStyle(
+                          color: AppColors.textSecondary,
+                          fontSize: 12.5,
+                        ),
                       ),
                     ],
                   ),
@@ -301,11 +354,18 @@ class _PharmacyCart extends StatelessWidget {
               children: [
                 Row(
                   children: [
-                    const Text('Total à payer au retrait', style: TextStyle(fontWeight: FontWeight.w700)),
+                    const Text(
+                      'Total à payer au retrait',
+                      style: TextStyle(fontWeight: FontWeight.w700),
+                    ),
                     const Spacer(),
                     Text(
                       formatF(total),
-                      style: const TextStyle(fontFamily: AppTheme.titleFont, fontWeight: FontWeight.w800, fontSize: 22),
+                      style: const TextStyle(
+                        fontFamily: AppTheme.titleFont,
+                        fontWeight: FontWeight.w800,
+                        fontSize: 22,
+                      ),
                     ),
                   ],
                 ),
@@ -313,7 +373,11 @@ class _PharmacyCart extends StatelessWidget {
                 FilledButton(
                   onPressed: onReserve,
                   child: busy
-                      ? const SizedBox(height: 24, width: 24, child: AphyaLoader(size: 24, light: true))
+                      ? const SizedBox(
+                          height: 24,
+                          width: 24,
+                          child: AphyaLoader(size: 24, light: true),
+                        )
                       : const Row(
                           mainAxisAlignment: MainAxisAlignment.center,
                           children: [
@@ -355,26 +419,45 @@ class _Line extends StatelessWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(line.name, style: const TextStyle(fontWeight: FontWeight.w800)),
+                    Text(
+                      line.name,
+                      style: const TextStyle(fontWeight: FontWeight.w800),
+                    ),
                     if (line.molecule.isNotEmpty)
-                      Text(line.molecule, style: const TextStyle(color: AppColors.textSecondary, fontSize: 12.5)),
+                      Text(
+                        line.molecule,
+                        style: const TextStyle(
+                          color: AppColors.textSecondary,
+                          fontSize: 12.5,
+                        ),
+                      ),
                     const SizedBox(height: 4),
                     Text(
                       '${formatF(line.price)} / boîte',
-                      style: const TextStyle(color: AppColors.textSecondary, fontSize: 12.5),
+                      style: const TextStyle(
+                        color: AppColors.textSecondary,
+                        fontSize: 12.5,
+                      ),
                     ),
                   ],
                 ),
               ),
               Text(
                 formatF(line.price * line.quantity),
-                style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 15),
+                style: const TextStyle(
+                  fontWeight: FontWeight.w800,
+                  fontSize: 15,
+                ),
               ),
               IconButton(
                 tooltip: 'Retirer',
                 visualDensity: VisualDensity.compact,
                 onPressed: () => cart.remove(line.stockId),
-                icon: const Icon(Icons.close_rounded, size: 19, color: AppColors.textHint),
+                icon: const Icon(
+                  Icons.close_rounded,
+                  size: 19,
+                  color: AppColors.textHint,
+                ),
               ),
             ],
           ),
@@ -391,12 +474,16 @@ class _Line extends StatelessWidget {
                 Flexible(
                   child: Tag(
                     rx,
-                    color: rx.startsWith('Couvert') ? AppColors.success : AppColors.warning,
+                    color: rx.startsWith('Couvert')
+                        ? AppColors.success
+                        : AppColors.warning,
                     icon: Icons.description_outlined,
                   ),
                 )
               else if (line.rx)
-                const Flexible(child: Tag('Sur ordonnance', color: AppColors.warning)),
+                const Flexible(
+                  child: Tag('Sur ordonnance', color: AppColors.warning),
+                ),
             ],
           ),
           for (final a in alerts)
@@ -405,12 +492,20 @@ class _Line extends StatelessWidget {
               child: Row(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  const Icon(Icons.warning_amber_rounded, size: 17, color: AppColors.danger),
+                  const Icon(
+                    Icons.warning_amber_rounded,
+                    size: 17,
+                    color: AppColors.danger,
+                  ),
                   const SizedBox(width: 6),
                   Expanded(
                     child: Text(
                       a,
-                      style: const TextStyle(color: AppColors.dangerText, fontWeight: FontWeight.w700, fontSize: 12.5),
+                      style: const TextStyle(
+                        color: AppColors.dangerText,
+                        fontWeight: FontWeight.w700,
+                        fontSize: 12.5,
+                      ),
                     ),
                   ),
                 ],
@@ -423,7 +518,11 @@ class _Line extends StatelessWidget {
 }
 
 class _Stepper extends StatelessWidget {
-  const _Stepper({required this.value, required this.max, required this.onChanged});
+  const _Stepper({
+    required this.value,
+    required this.max,
+    required this.onChanged,
+  });
 
   final int value;
   final int max;
@@ -446,12 +545,24 @@ class _Stepper extends StatelessWidget {
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          btn(value <= 1 ? Icons.delete_outline_rounded : Icons.remove_rounded, 'Diminuer', () => onChanged(value - 1)),
+          btn(
+            value <= 1 ? Icons.delete_outline_rounded : Icons.remove_rounded,
+            'Diminuer',
+            () => onChanged(value - 1),
+          ),
           SizedBox(
             width: 28,
-            child: Text('$value', textAlign: TextAlign.center, style: const TextStyle(fontWeight: FontWeight.w800)),
+            child: Text(
+              '$value',
+              textAlign: TextAlign.center,
+              style: const TextStyle(fontWeight: FontWeight.w800),
+            ),
           ),
-          btn(Icons.add_rounded, 'Augmenter', value >= max ? null : () => onChanged(value + 1)),
+          btn(
+            Icons.add_rounded,
+            'Augmenter',
+            value >= max ? null : () => onChanged(value + 1),
+          ),
         ],
       ),
     );

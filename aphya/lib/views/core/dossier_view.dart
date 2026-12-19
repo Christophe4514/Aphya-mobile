@@ -33,58 +33,23 @@ class DossierView extends StatelessWidget {
         final emergency = data['emergency'] as Map<String, dynamic>;
         final sections = listOf(data['sections']);
         final exams = listOf(data['exams']);
-        final missing = (progress['missing'] as List).cast<String>();
         return PageList(
-          top: standalone || patientId != null ? 0 : MediaQuery.paddingOf(context).top + 12,
+          top: standalone || patientId != null
+              ? 0
+              : MediaQuery.paddingOf(context).top + 12,
           children: [
             _Header(data: data, progress: progress),
             const SizedBox(height: 12),
             _EmergencyCard(emergency: emergency),
-            if (missing.isNotEmpty) ...[
-              const SizedBox(height: 12),
-              AppCard(
-                color: AppColors.dangerSoft,
-                borderColor: const Color(0xFFFECACA),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      patientId == null
-                          ? 'Il reste ${missing.length} section${missing.length > 1 ? 's' : ''} à compléter'
-                          : '${missing.length} section${missing.length > 1 ? 's' : ''} non remplie${missing.length > 1 ? 's' : ''} par le patient',
-                      style: const TextStyle(
-                        fontWeight: FontWeight.w800,
-                        color: AppColors.dangerText,
-                      ),
-                    ),
-                    const SizedBox(height: 4),
-                    Text(
-                      missing.join(' · '),
-                      style: const TextStyle(
-                        color: AppColors.dangerText,
-                        fontSize: 13,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ],
             SectionTitle(
-              patientId == null ? 'Mes informations' : 'Informations du patient',
+              patientId == null ? 'Mon dossier' : 'Dossier du patient',
             ),
             for (final s in sections) ...[
               _SectionCard(section: s, onEdited: reload),
               const SizedBox(height: 10),
             ],
-            const SectionTitle('Examens et analyses'),
-            if (exams.isEmpty)
-              const EmptyState(
-                icon: Icons.biotech_outlined,
-                title: 'Aucun résultat pour le moment',
-                message:
-                    'Les résultats saisis par vos médecins apparaîtront ici.',
-              )
-            else
+            if (exams.isNotEmpty) ...[
+              const SectionTitle('Examens et analyses'),
               AppCard(
                 padding: EdgeInsets.zero,
                 child: Column(
@@ -96,6 +61,7 @@ class DossierView extends StatelessWidget {
                   ],
                 ),
               ),
+            ],
             if (listOf(data['acts']).isNotEmpty) ...[
               const SectionTitle('Actes médicaux'),
               for (final a in listOf(data['acts'])) ...[
@@ -182,7 +148,7 @@ class _Header extends StatelessWidget {
                     const SizedBox(width: 10),
                     Expanded(
                       child: Text(
-                        'Aphya Core · Dossier médical'.toUpperCase(),
+                        'APHYA CORE',
                         style: TextStyle(
                           color: Colors.white.withValues(alpha: 0.8),
                           fontSize: 10.5,
@@ -258,6 +224,7 @@ class _Header extends StatelessWidget {
   }
 }
 
+/// Infos vitales en un coup d'œil : groupe sanguin, allergies, contact.
 class _EmergencyCard extends StatelessWidget {
   const _EmergencyCard({required this.emergency});
 
@@ -265,78 +232,126 @@ class _EmergencyCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final allergies = (emergency['allergies'] as List).cast<String>();
-    Widget item(String label, String value) => Padding(
-      padding: const EdgeInsets.only(top: 10),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            label.toUpperCase(),
-            style: const TextStyle(
-              fontSize: 10.5,
-              fontWeight: FontWeight.w800,
-              letterSpacing: 0.7,
-              color: AppColors.textSecondary,
-            ),
-          ),
-          const SizedBox(height: 2),
-          Text(
-            value,
-            style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 15),
-          ),
-        ],
-      ),
-    );
-    return Container(
-      decoration: BoxDecoration(
-        color: AppColors.surface,
-        borderRadius: BorderRadius.circular(18),
-        border: const Border(
-          left: BorderSide(color: AppColors.danger, width: 4),
-          top: BorderSide(color: AppColors.border),
-          right: BorderSide(color: AppColors.border),
-          bottom: BorderSide(color: AppColors.border),
-        ),
-      ),
-      padding: const EdgeInsets.fromLTRB(16, 14, 16, 16),
+    final allergies = ((emergency['allergies'] as List?) ?? const [])
+        .cast<String>();
+    final blood = (emergency['blood_type'] ?? '') as String;
+    final contact = (emergency['contact'] ?? '') as String;
+    return AppCard(
+      padding: const EdgeInsets.all(14),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           const Row(
             children: [
-              Icon(Icons.emergency_outlined, color: AppColors.danger, size: 18),
-              SizedBox(width: 6),
+              IconTile(
+                Icons.emergency_rounded,
+                size: 30,
+                color: AppColors.danger,
+                background: AppColors.dangerSoft,
+              ),
+              SizedBox(width: 10),
               Text(
                 "En cas d'urgence",
-                style: TextStyle(
-                  color: AppColors.danger,
-                  fontWeight: FontWeight.w800,
-                ),
+                style: TextStyle(fontWeight: FontWeight.w800, fontSize: 15),
               ),
             ],
           ),
-          item(
-            'Groupe sanguin',
-            (emergency['blood_type'] as String).isEmpty
-                ? 'Non renseigné'
-                : emergency['blood_type'] as String,
-          ),
-          item(
-            'Allergies',
-            allergies.isEmpty ? 'Non renseignées' : allergies.join(', '),
-          ),
-          item(
-            'Personne à prévenir',
-            (emergency['contact'] as String).isEmpty
-                ? 'Non renseignée'
-                : emergency['contact'] as String,
+          const SizedBox(height: 12),
+          IntrinsicHeight(
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Expanded(
+                  child: _Vital(
+                    icon: Icons.bloodtype_rounded,
+                    label: 'Groupe',
+                    value: blood,
+                  ),
+                ),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: _Vital(
+                    icon: Icons.warning_amber_rounded,
+                    label: 'Allergies',
+                    value: allergies.join(', '),
+                  ),
+                ),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: _Vital(
+                    icon: Icons.call_rounded,
+                    label: 'Contact',
+                    value: contact,
+                  ),
+                ),
+              ],
+            ),
           ),
         ],
       ),
     );
   }
 }
+
+class _Vital extends StatelessWidget {
+  const _Vital({required this.icon, required this.label, required this.value});
+
+  final IconData icon;
+  final String label;
+  final String value;
+
+  @override
+  Widget build(BuildContext context) {
+    final empty = value.trim().isEmpty;
+    return Container(
+      padding: const EdgeInsets.fromLTRB(10, 10, 10, 10),
+      decoration: BoxDecoration(
+        color: empty ? AppColors.surfaceMuted : AppColors.dangerSoft,
+        borderRadius: BorderRadius.circular(14),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Icon(
+            icon,
+            size: 18,
+            color: empty ? AppColors.textHint : AppColors.danger,
+          ),
+          const SizedBox(height: 6),
+          Text(
+            label,
+            style: const TextStyle(
+              fontSize: 11.5,
+              color: AppColors.textSecondary,
+              fontWeight: FontWeight.w600,
+            ),
+          ),
+          const SizedBox(height: 2),
+          Text(
+            empty ? '—' : value,
+            maxLines: 2,
+            overflow: TextOverflow.ellipsis,
+            style: TextStyle(
+              fontWeight: FontWeight.w800,
+              fontSize: 14,
+              color: empty ? AppColors.textHint : AppColors.dangerText,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+const _sectionIcons = <String, IconData>{
+  'identite': Icons.badge_rounded,
+  'coordonnees': Icons.location_on_rounded,
+  'sante': Icons.monitor_heart_rounded,
+  'antecedents': Icons.history_edu_rounded,
+  'traitements': Icons.vaccines_rounded,
+  'mode_vie': Icons.directions_walk_rounded,
+  'femme': Icons.female_rounded,
+};
 
 class _SectionCard extends StatelessWidget {
   const _SectionCard({required this.section, required this.onEdited});
@@ -371,11 +386,28 @@ class _SectionCard extends StatelessWidget {
           tilePadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 2),
           childrenPadding: const EdgeInsets.fromLTRB(14, 0, 14, 14),
           shape: const RoundedRectangleBorder(),
-          leading: Icon(
-            complete
-                ? Icons.check_circle_rounded
-                : Icons.radio_button_unchecked_rounded,
-            color: complete ? AppColors.success : AppColors.textHint,
+          leading: Stack(
+            clipBehavior: Clip.none,
+            children: [
+              IconTile(
+                _sectionIcons[section['key']] ?? Icons.folder_rounded,
+                size: 40,
+                color: complete ? AppColors.success : AppColors.primary,
+                background: complete
+                    ? AppColors.successSoft
+                    : AppColors.primarySoft,
+              ),
+              if (complete)
+                const Positioned(
+                  right: -3,
+                  bottom: -3,
+                  child: Icon(
+                    Icons.check_circle_rounded,
+                    size: 16,
+                    color: AppColors.success,
+                  ),
+                ),
+            ],
           ),
           title: Text(
             section['title'] as String,
@@ -385,7 +417,7 @@ class _SectionCard extends StatelessWidget {
             complete ? 'Complétée' : 'À compléter',
             style: TextStyle(
               fontSize: 12.5,
-              color: complete ? AppColors.success : AppColors.danger,
+              color: complete ? AppColors.success : AppColors.warning,
               fontWeight: FontWeight.w600,
             ),
           ),

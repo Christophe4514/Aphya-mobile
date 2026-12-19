@@ -22,11 +22,7 @@ class RegisterView extends StatefulWidget {
 
 class _RegisterViewState extends State<RegisterView> {
   static const _steps = [
-    (
-      title: 'Votre profil',
-      subtitle: 'Vous êtes…',
-      fields: <String>[],
-    ),
+    (title: 'Votre profil', subtitle: 'Vous êtes…', fields: <String>[]),
     (
       title: 'Qui êtes-vous ?',
       subtitle: 'Votre dossier Aphya Core.',
@@ -703,7 +699,11 @@ class _ProfileSwitch extends StatelessWidget {
                       label,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700, color: color),
+                      style: TextStyle(
+                        fontSize: 15,
+                        fontWeight: FontWeight.w700,
+                        color: color,
+                      ),
                     ),
                   ),
                 ],
@@ -791,7 +791,11 @@ class _ProRoles extends StatelessWidget {
                 ),
                 child: Row(
                   children: [
-                    Icon(role.icon, size: 18, color: on ? AppColors.primary : AppColors.textSecondary),
+                    Icon(
+                      role.icon,
+                      size: 18,
+                      color: on ? AppColors.primary : AppColors.textSecondary,
+                    ),
                     const SizedBox(width: 8),
                     Expanded(
                       child: Text(
@@ -816,9 +820,21 @@ class _ProRoles extends StatelessWidget {
 
     return Column(
       children: [
-        Row(children: [chip(_Pro.doctor), const SizedBox(width: 10), chip(_Pro.pharmacy)]),
+        Row(
+          children: [
+            chip(_Pro.doctor),
+            const SizedBox(width: 10),
+            chip(_Pro.pharmacy),
+          ],
+        ),
         const SizedBox(height: 10),
-        Row(children: [chip(_Pro.bloodBank), const SizedBox(width: 10), chip(_Pro.emergency)]),
+        Row(
+          children: [
+            chip(_Pro.bloodBank),
+            const SizedBox(width: 10),
+            chip(_Pro.emergency),
+          ],
+        ),
       ],
     );
   }

@@ -17,7 +17,12 @@ Color orderColor(String status) => switch (status) {
 
 /// Ligne de commande (patient ou pharmacie).
 class OrderTile extends StatelessWidget {
-  const OrderTile({super.key, required this.order, required this.onTap, this.forPharmacy = false});
+  const OrderTile({
+    super.key,
+    required this.order,
+    required this.onTap,
+    this.forPharmacy = false,
+  });
 
   final Map<String, dynamic> order;
   final VoidCallback onTap;
@@ -35,19 +40,30 @@ class OrderTile extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text(
-                forPharmacy ? order['patient'] as String : order['pharmacy'] as String,
+                forPharmacy
+                    ? order['patient'] as String
+                    : order['pharmacy'] as String,
                 style: const TextStyle(fontWeight: FontWeight.w800),
               ),
               Text(
                 'Commande #${order['id']} · ${order['count']} article(s) · ${order['date']}',
-                style: const TextStyle(color: AppColors.textSecondary, fontSize: 12.5),
+                style: const TextStyle(
+                  color: AppColors.textSecondary,
+                  fontSize: 12.5,
+                ),
               ),
               const SizedBox(height: 4),
-              StatusDot(order['status_label'] as String, color: orderColor(order['status'] as String)),
+              StatusDot(
+                order['status_label'] as String,
+                color: orderColor(order['status'] as String),
+              ),
             ],
           ),
         ),
-        Text(order['total_label'] as String, style: const TextStyle(fontWeight: FontWeight.w800)),
+        Text(
+          order['total_label'] as String,
+          style: const TextStyle(fontWeight: FontWeight.w800),
+        ),
       ],
     ),
   );
@@ -82,31 +98,46 @@ class OrdersListState extends State<OrdersList> {
       load: () => api.get('patient/orders/'),
       builder: (context, data, reload) {
         final all = listOf(data['items']);
-        int count(String f) => all.where((o) => _match(f, o['status'] as String)).length;
-        final shown = all.where((o) => _match(_filter, o['status'] as String)).toList();
+        int count(String f) =>
+            all.where((o) => _match(f, o['status'] as String)).length;
+        final shown = all
+            .where((o) => _match(_filter, o['status'] as String))
+            .toList();
         return PageList(
           top: 0,
           children: [
             FilterPills<String>(
-              options: [
-                ('all', 'Toutes ${all.length}'),
-                ('open', 'En cours ${count('open')}'),
-                ('done', 'Récupérées ${count('done')}'),
-                ('cancelled', 'Annulées ${count('cancelled')}'),
+              options: const [
+                ('all', 'Toutes'),
+                ('open', 'En cours'),
+                ('done', 'Récupérées'),
+                ('cancelled', 'Annulées'),
               ],
+              counts: {
+                'all': all.length,
+                'open': count('open'),
+                'done': count('done'),
+                'cancelled': count('cancelled'),
+              },
               value: _filter,
               onChanged: (v) => setState(() => _filter = v),
             ),
             const SizedBox(height: 14),
             if (shown.isEmpty)
-              const EmptyState(icon: Icons.shopping_bag_outlined, title: 'Aucune commande')
+              const EmptyState(
+                icon: Icons.shopping_bag_outlined,
+                title: 'Aucune commande',
+              )
             else
               for (final o in shown) ...[
                 _OrderCard(
                   order: o,
                   onTap: () async {
                     await Navigator.of(context).push(
-                      MaterialPageRoute(builder: (_) => OrderDetailView(orderId: o['id'] as int)),
+                      MaterialPageRoute(
+                        builder: (_) =>
+                            OrderDetailView(orderId: o['id'] as int),
+                      ),
                     );
                     reload();
                   },
@@ -144,26 +175,46 @@ class _OrderCard extends StatelessWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(o['pharmacy'] as String,
-                        maxLines: 1, overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(fontWeight: FontWeight.w800)),
-                    Text('#${o['id']} · ${(o['date'] as String).split(' ').first}',
-                        style: const TextStyle(color: AppColors.textSecondary, fontSize: 12.5)),
+                    Text(
+                      o['pharmacy'] as String,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(fontWeight: FontWeight.w800),
+                    ),
+                    Text(
+                      '#${o['id']} · ${(o['date'] as String).split(' ').first}',
+                      style: const TextStyle(
+                        color: AppColors.textSecondary,
+                        fontSize: 12.5,
+                      ),
+                    ),
                   ],
                 ),
               ),
-              Tag(orderStatusShort(status, o['status_label'] as String), color: color),
+              Tag(
+                orderStatusShort(status, o['status_label'] as String),
+                color: color,
+              ),
             ],
           ),
           if (((o['summary'] ?? '') as String).isNotEmpty) ...[
             const SizedBox(height: 10),
-            Text(o['summary'] as String,
-                maxLines: 2, overflow: TextOverflow.ellipsis,
-                style: const TextStyle(color: AppColors.textBody, fontSize: 13.5)),
+            Text(
+              o['summary'] as String,
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+              style: const TextStyle(color: AppColors.textBody, fontSize: 13.5),
+            ),
           ],
           const SizedBox(height: 8),
-          Text(formatF(o['total'] as num),
-              style: const TextStyle(fontFamily: AppTheme.titleFont, fontWeight: FontWeight.w800, fontSize: 17)),
+          Text(
+            formatF(o['total'] as num),
+            style: const TextStyle(
+              fontFamily: AppTheme.titleFont,
+              fontWeight: FontWeight.w800,
+              fontSize: 17,
+            ),
+          ),
         ],
       ),
     );
@@ -206,13 +257,23 @@ class OrderDetailView extends StatelessWidget {
             children: [
               Row(
                 children: [
-                  Tag(orderStatusShort(status, o['status_label'] as String), color: orderStatusColor(status)),
+                  Tag(
+                    orderStatusShort(status, o['status_label'] as String),
+                    color: orderStatusColor(status),
+                  ),
                   const SizedBox(width: 8),
-                  Text(o['date'] as String, style: const TextStyle(color: AppColors.textSecondary, fontSize: 13)),
+                  Text(
+                    o['date'] as String,
+                    style: const TextStyle(
+                      color: AppColors.textSecondary,
+                      fontSize: 13,
+                    ),
+                  ),
                 ],
               ),
               const SizedBox(height: 14),
-              if (status != 'cancelled' && status != 'expired') _Steps(status: status),
+              if (status != 'cancelled' && status != 'expired')
+                _Steps(status: status),
               if (open) ...[
                 const SizedBox(height: 14),
                 HeroCard(
@@ -226,7 +287,11 @@ class OrderDetailView extends StatelessWidget {
                           status == 'paid'
                               ? 'Déjà payée. Donnez ce numéro au comptoir.'
                               : 'Donnez ce numéro au comptoir. Vous réglerez ${formatF(o['total'] as num)} sur place.',
-                          style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w600, height: 1.4),
+                          style: const TextStyle(
+                            color: Colors.white,
+                            fontWeight: FontWeight.w600,
+                            height: 1.4,
+                          ),
                         ),
                       ),
                     ],
@@ -235,11 +300,18 @@ class OrderDetailView extends StatelessWidget {
               ],
               if (o['paper_needed'] == true) ...[
                 const SizedBox(height: 10),
-                const Tag('Ordonnance papier à présenter', color: AppColors.warning, icon: Icons.description_outlined),
+                const Tag(
+                  'Ordonnance papier à présenter',
+                  color: AppColors.warning,
+                  icon: Icons.description_outlined,
+                ),
               ],
               if ((o['cancel_reason'] as String).isNotEmpty) ...[
                 const SizedBox(height: 10),
-                Text('Motif : ${o['cancel_reason']}', style: const TextStyle(color: AppColors.danger)),
+                Text(
+                  'Motif : ${o['cancel_reason']}',
+                  style: const TextStyle(color: AppColors.danger),
+                ),
               ],
               const SectionTitle('Médicaments'),
               AppCard(
@@ -247,7 +319,8 @@ class OrderDetailView extends StatelessWidget {
                 child: Column(
                   children: [
                     for (final (i, it) in items.indexed) ...[
-                      if (i > 0) const Divider(height: 1, indent: 16, endIndent: 16),
+                      if (i > 0)
+                        const Divider(height: 1, indent: 16, endIndent: 16),
                       Padding(
                         padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
                         child: Column(
@@ -256,23 +329,44 @@ class OrderDetailView extends StatelessWidget {
                             Row(
                               children: [
                                 Expanded(
-                                  child: Text('${it['quantity']} × ${it['name']}',
-                                      style: const TextStyle(fontWeight: FontWeight.w700)),
+                                  child: Text(
+                                    '${it['quantity']} × ${it['name']}',
+                                    style: const TextStyle(
+                                      fontWeight: FontWeight.w700,
+                                    ),
+                                  ),
                                 ),
-                                Text(it['total'] as String, style: const TextStyle(fontWeight: FontWeight.w800)),
+                                Text(
+                                  it['total'] as String,
+                                  style: const TextStyle(
+                                    fontWeight: FontWeight.w800,
+                                  ),
+                                ),
                               ],
                             ),
                             if ((it['expiry'] as String).isNotEmpty)
-                              Text('Péremption ${it['expiry']}',
-                                  style: const TextStyle(color: AppColors.textSecondary, fontSize: 12.5)),
+                              Text(
+                                'Péremption ${it['expiry']}',
+                                style: const TextStyle(
+                                  color: AppColors.textSecondary,
+                                  fontSize: 12.5,
+                                ),
+                              ),
                             if (it['claimable'] == true)
                               Align(
                                 alignment: Alignment.centerLeft,
                                 child: TextButton.icon(
                                   onPressed: () => _claim(context, it, reload),
-                                  style: TextButton.styleFrom(foregroundColor: AppColors.danger),
-                                  icon: const Icon(Icons.report_outlined, size: 17),
-                                  label: const Text('Signaler un produit périmé'),
+                                  style: TextButton.styleFrom(
+                                    foregroundColor: AppColors.danger,
+                                  ),
+                                  icon: const Icon(
+                                    Icons.report_outlined,
+                                    size: 17,
+                                  ),
+                                  label: const Text(
+                                    'Signaler un produit périmé',
+                                  ),
                                 ),
                               ),
                           ],
@@ -284,10 +378,19 @@ class OrderDetailView extends StatelessWidget {
                       padding: const EdgeInsets.fromLTRB(16, 12, 16, 14),
                       child: Row(
                         children: [
-                          const Text('Total', style: TextStyle(fontWeight: FontWeight.w700)),
+                          const Text(
+                            'Total',
+                            style: TextStyle(fontWeight: FontWeight.w700),
+                          ),
                           const Spacer(),
-                          Text(formatF(o['total'] as num),
-                              style: const TextStyle(fontFamily: AppTheme.titleFont, fontWeight: FontWeight.w800, fontSize: 20)),
+                          Text(
+                            formatF(o['total'] as num),
+                            style: const TextStyle(
+                              fontFamily: AppTheme.titleFont,
+                              fontWeight: FontWeight.w800,
+                              fontSize: 20,
+                            ),
+                          ),
                         ],
                       ),
                     ),
@@ -299,17 +402,35 @@ class OrderDetailView extends StatelessWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(ph['name'] as String, style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 15.5)),
+                    Text(
+                      ph['name'] as String,
+                      style: const TextStyle(
+                        fontWeight: FontWeight.w800,
+                        fontSize: 15.5,
+                      ),
+                    ),
                     if ((ph['address'] as String).isNotEmpty)
-                      Text(ph['address'] as String, style: const TextStyle(color: AppColors.textSecondary, fontSize: 13)),
+                      Text(
+                        ph['address'] as String,
+                        style: const TextStyle(
+                          color: AppColors.textSecondary,
+                          fontSize: 13,
+                        ),
+                      ),
                     const SizedBox(height: 4),
-                    StatusDot(ph['status'] as String,
-                        color: ph['is_open'] == true ? AppColors.success : AppColors.textSecondary),
+                    StatusDot(
+                      ph['status'] as String,
+                      color: ph['is_open'] == true
+                          ? AppColors.success
+                          : AppColors.textSecondary,
+                    ),
                     if (lat != null && lon != null) ...[
                       const SizedBox(height: 12),
                       OutlinedButton.icon(
                         onPressed: () => launchUrl(
-                          Uri.parse('https://www.google.com/maps/dir/?api=1&destination=$lat,$lon'),
+                          Uri.parse(
+                            'https://www.google.com/maps/dir/?api=1&destination=$lat,$lon',
+                          ),
                           mode: LaunchMode.externalApplication,
                         ),
                         icon: const Icon(Icons.directions_rounded, size: 18),
@@ -321,13 +442,20 @@ class OrderDetailView extends StatelessWidget {
               ),
               if (o['paid_at'] != '') ...[
                 const SizedBox(height: 10),
-                Text('Payée le ${o['paid_at']} · ${o['payment']}',
-                    style: const TextStyle(color: AppColors.textSecondary, fontSize: 13)),
+                Text(
+                  'Payée le ${o['paid_at']} · ${o['payment']}',
+                  style: const TextStyle(
+                    color: AppColors.textSecondary,
+                    fontSize: 13,
+                  ),
+                ),
               ],
               if (o['can_cancel'] == true) ...[
                 const SizedBox(height: 22),
                 OutlinedButton.icon(
-                  style: OutlinedButton.styleFrom(foregroundColor: AppColors.danger),
+                  style: OutlinedButton.styleFrom(
+                    foregroundColor: AppColors.danger,
+                  ),
                   onPressed: () => _cancel(context, reload),
                   icon: const Icon(Icons.close_rounded, size: 18),
                   label: const Text('Annuler la réservation'),
@@ -340,14 +468,20 @@ class OrderDetailView extends StatelessWidget {
     );
   }
 
-  Future<void> _cancel(BuildContext context, Future<void> Function() reload) async {
+  Future<void> _cancel(
+    BuildContext context,
+    Future<void> Function() reload,
+  ) async {
     final api = SessionScope.read(context).api;
     final ok = await showDialog<bool>(
       context: context,
       builder: (c) => AlertDialog(
         title: const Text('Annuler la réservation ?'),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('Non')),
+          TextButton(
+            onPressed: () => Navigator.pop(c, false),
+            child: const Text('Non'),
+          ),
           FilledButton(
             style: FilledButton.styleFrom(backgroundColor: AppColors.danger),
             onPressed: () => Navigator.pop(c, true),
@@ -366,36 +500,59 @@ class OrderDetailView extends StatelessWidget {
     }
   }
 
-  Future<void> _claim(BuildContext context, Map<String, dynamic> item, Future<void> Function() reload) async {
+  Future<void> _claim(
+    BuildContext context,
+    Map<String, dynamic> item,
+    Future<void> Function() reload,
+  ) async {
     final api = SessionScope.read(context).api;
     final text = TextEditingController();
     final message = await showModalBottomSheet<String>(
       context: context,
       isScrollControlled: true,
       builder: (c) => Padding(
-        padding: EdgeInsets.fromLTRB(20, 20, 20, MediaQuery.viewInsetsOf(c).bottom + 20),
+        padding: EdgeInsets.fromLTRB(
+          20,
+          20,
+          20,
+          MediaQuery.viewInsetsOf(c).bottom + 20,
+        ),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Text('Produit périmé : ${item['name']}',
-                style: const TextStyle(fontFamily: AppTheme.titleFont, fontSize: 19, fontWeight: FontWeight.w800)),
+            Text(
+              'Produit périmé : ${item['name']}',
+              style: const TextStyle(
+                fontFamily: AppTheme.titleFont,
+                fontSize: 19,
+                fontWeight: FontWeight.w800,
+              ),
+            ),
             const SizedBox(height: 12),
             TextField(
               controller: text,
               autofocus: true,
               maxLines: 3,
-              decoration: const InputDecoration(hintText: 'Décrivez le problème'),
+              decoration: const InputDecoration(
+                hintText: 'Décrivez le problème',
+              ),
             ),
             const SizedBox(height: 14),
-            FilledButton(onPressed: () => Navigator.pop(c, text.text), child: const Text('Envoyer')),
+            FilledButton(
+              onPressed: () => Navigator.pop(c, text.text),
+              child: const Text('Envoyer'),
+            ),
           ],
         ),
       ),
     );
     if (message == null || !context.mounted) return;
     try {
-      final res = await api.post('patient/orders/$orderId/items/${item['id']}/claim/', {'message': message});
+      final res = await api.post(
+        'patient/orders/$orderId/items/${item['id']}/claim/',
+        {'message': message},
+      );
       if (context.mounted) showMessage(context, res['detail'] as String);
       reload();
     } on ApiException catch (e) {
@@ -441,7 +598,10 @@ class _Steps extends StatelessWidget {
                 decoration: BoxDecoration(
                   shape: BoxShape.circle,
                   color: i < reached ? AppColors.primary : AppColors.surface,
-                  border: Border.all(color: i < reached ? AppColors.primary : AppColors.border, width: 2),
+                  border: Border.all(
+                    color: i < reached ? AppColors.primary : AppColors.border,
+                    width: 2,
+                  ),
                 ),
                 child: Icon(
                   i < reached ? Icons.check_rounded : Icons.circle,
@@ -450,12 +610,16 @@ class _Steps extends StatelessWidget {
                 ),
               ),
               const SizedBox(height: 6),
-              Text(labels[i],
-                  style: TextStyle(
-                    fontSize: 11.5,
-                    fontWeight: FontWeight.w700,
-                    color: i < reached ? AppColors.textPrimary : AppColors.textHint,
-                  )),
+              Text(
+                labels[i],
+                style: TextStyle(
+                  fontSize: 11.5,
+                  fontWeight: FontWeight.w700,
+                  color: i < reached
+                      ? AppColors.textPrimary
+                      : AppColors.textHint,
+                ),
+              ),
             ],
           ),
         ],
@@ -477,17 +641,30 @@ class OrderSummary extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        StatusDot(order['status_label'] as String, color: orderColor(order['status'] as String)),
+        StatusDot(
+          order['status_label'] as String,
+          color: orderColor(order['status'] as String),
+        ),
         const SizedBox(height: 6),
         Text(
           order['total_label'] as String,
-          style: const TextStyle(fontFamily: AppTheme.titleFont, fontSize: 26, fontWeight: FontWeight.w700),
+          style: const TextStyle(
+            fontFamily: AppTheme.titleFont,
+            fontSize: 26,
+            fontWeight: FontWeight.w700,
+          ),
         ),
-        Text('${ph['name']} · ${order['date']}', style: const TextStyle(color: AppColors.textSecondary)),
+        Text(
+          '${ph['name']} · ${order['date']}',
+          style: const TextStyle(color: AppColors.textSecondary),
+        ),
         if ((order['cancel_reason'] as String).isNotEmpty)
           Padding(
             padding: const EdgeInsets.only(top: 6),
-            child: Text('Motif : ${order['cancel_reason']}', style: const TextStyle(color: AppColors.danger)),
+            child: Text(
+              'Motif : ${order['cancel_reason']}',
+              style: const TextStyle(color: AppColors.danger),
+            ),
           ),
         const SectionTitle('Articles'),
         AppCard(
@@ -497,21 +674,37 @@ class OrderSummary extends StatelessWidget {
               for (final (i, it) in items.indexed) ...[
                 if (i > 0) const Divider(height: 1),
                 ListTile(
-                  title: Text('${it['quantity']} × ${it['name']}',
-                      style: const TextStyle(fontWeight: FontWeight.w700)),
+                  title: Text(
+                    '${it['quantity']} × ${it['name']}',
+                    style: const TextStyle(fontWeight: FontWeight.w700),
+                  ),
                   subtitle: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text([
-                        if (it['on_prescription'] == true) 'Sur ordonnance APHYA',
-                        if (it['paper'] == true) 'Ordonnance papier à présenter',
-                        if ((it['expiry'] as String).isNotEmpty) 'Péremption ${it['expiry']}',
-                      ].join(' · ')),
+                      Text(
+                        [
+                          if (it['on_prescription'] == true)
+                            'Sur ordonnance APHYA',
+                          if (it['paper'] == true)
+                            'Ordonnance papier à présenter',
+                          if ((it['expiry'] as String).isNotEmpty)
+                            'Péremption ${it['expiry']}',
+                        ].join(' · '),
+                      ),
                       for (final a in (it['alerts'] as List).cast<String>())
-                        Text(a, style: const TextStyle(color: AppColors.danger, fontWeight: FontWeight.w700)),
+                        Text(
+                          a,
+                          style: const TextStyle(
+                            color: AppColors.danger,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
                     ],
                   ),
-                  trailing: Text(it['total'] as String, style: const TextStyle(fontWeight: FontWeight.w700)),
+                  trailing: Text(
+                    it['total'] as String,
+                    style: const TextStyle(fontWeight: FontWeight.w700),
+                  ),
                 ),
               ],
             ],

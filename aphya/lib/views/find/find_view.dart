@@ -216,7 +216,9 @@ class _ShopCard extends StatelessWidget {
                       ),
                       mode: LaunchMode.externalApplication,
                     ),
-                    style: OutlinedButton.styleFrom(minimumSize: const Size(0, 42)),
+                    style: OutlinedButton.styleFrom(
+                      minimumSize: const Size(0, 42),
+                    ),
                     icon: const Icon(Icons.directions_outlined, size: 18),
                     label: const Text('Itinéraire'),
                   ),
@@ -233,7 +235,11 @@ class _ShopCard extends StatelessWidget {
                     side: const BorderSide(color: AppColors.border),
                     minimumSize: const Size(42, 42),
                   ),
-                  icon: const Icon(Icons.call_outlined, size: 19, color: AppColors.primary),
+                  icon: const Icon(
+                    Icons.call_outlined,
+                    size: 19,
+                    color: AppColors.primary,
+                  ),
                 ),
               ],
             ],

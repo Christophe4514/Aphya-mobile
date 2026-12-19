@@ -78,8 +78,9 @@ class Cart extends ChangeNotifier {
   /// Nombre de produits différents (le badge du site compte les lignes).
   int get count => _lines.length;
 
-  int quantityOf(int stockId) =>
-      _lines.where((l) => l.stockId == stockId).fold(0, (a, l) => a + l.quantity);
+  int quantityOf(int stockId) => _lines
+      .where((l) => l.stockId == stockId)
+      .fold(0, (a, l) => a + l.quantity);
 
   /// Lignes rangées par pharmacie, dans l'ordre d'ajout.
   Map<int, List<CartLine>> get byPharmacy {
@@ -97,7 +98,9 @@ class Cart extends ChangeNotifier {
         if (raw != null) {
           final data = jsonDecode(raw);
           // Ancien format (liste sans propriétaire) : on ne sait pas à qui il est.
-          final list = data is Map ? data['lines'] as List? ?? const [] : const [];
+          final list = data is Map
+              ? data['lines'] as List? ?? const []
+              : const [];
           _owner = data is Map ? data['owner'] as int? : null;
           _lines
             ..clear()
@@ -203,7 +206,9 @@ class Cart extends ChangeNotifier {
     for (final g in (data['groups'] as List? ?? const [])) {
       for (final raw in ((g as Map)['lines'] as List)) {
         final j = (raw as Map).cast<String, dynamic>();
-        final line = _lines.where((l) => l.stockId == j['stock_id']).firstOrNull;
+        final line = _lines
+            .where((l) => l.stockId == j['stock_id'])
+            .firstOrNull;
         if (line == null) continue;
         line
           ..max = (j['max'] as int?) ?? line.max

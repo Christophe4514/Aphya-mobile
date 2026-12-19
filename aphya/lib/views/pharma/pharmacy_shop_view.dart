@@ -13,7 +13,11 @@ import 'catalog_widgets.dart';
 /// Boutique d'une pharmacie (site : patient/pharmacy/{id}/) :
 /// horaires, adresse, itinéraire et tous ses produits en vente.
 class PharmacyShopView extends StatefulWidget {
-  const PharmacyShopView({super.key, required this.pharmacyId, required this.name});
+  const PharmacyShopView({
+    super.key,
+    required this.pharmacyId,
+    required this.name,
+  });
 
   final int pharmacyId;
   final String name;
@@ -47,17 +51,22 @@ class _PharmacyShopViewState extends State<PharmacyShopView> {
           final items = listOf(ph['items']);
           final q = _filter.toLowerCase();
           final shown = items
-              .where((p) => q.isEmpty || '${p['name']} ${p['molecule']}'.toLowerCase().contains(q))
+              .where(
+                (p) =>
+                    q.isEmpty ||
+                    '${p['name']} ${p['molecule']}'.toLowerCase().contains(q),
+              )
               .toList();
           final lat = ph['lat'] as num?;
           final lon = ph['lon'] as num?;
           final phone = (ph['phone'] ?? '') as String;
-          final lines = (ph['opening_lines'] as List? ?? const []).cast<String>();
-          final address = [ph['address'], ph['commune'], ph['city']]
-              .whereType<String>()
-              .where((s) => s.isNotEmpty)
-              .toSet()
-              .join(', ');
+          final lines = (ph['opening_lines'] as List? ?? const [])
+              .cast<String>();
+          final address = [
+            ph['address'],
+            ph['commune'],
+            ph['city'],
+          ].whereType<String>().where((s) => s.isNotEmpty).toSet().join(', ');
           return PageList(
             top: 4,
             children: [
@@ -74,7 +83,11 @@ class _PharmacyShopViewState extends State<PharmacyShopView> {
                             color: Colors.white,
                             borderRadius: BorderRadius.circular(16),
                           ),
-                          child: const Icon(Icons.local_pharmacy_rounded, color: AppColors.primary, size: 28),
+                          child: const Icon(
+                            Icons.local_pharmacy_rounded,
+                            color: AppColors.primary,
+                            size: 28,
+                          ),
                         ),
                         const SizedBox(width: 14),
                         Expanded(
@@ -92,7 +105,10 @@ class _PharmacyShopViewState extends State<PharmacyShopView> {
                                 ),
                               ),
                               const SizedBox(height: 4),
-                              _OpenBadge(open: ph['is_open'] == true, text: ph['status'] as String),
+                              _OpenBadge(
+                                open: ph['is_open'] == true,
+                                text: ph['status'] as String,
+                              ),
                             ],
                           ),
                         ),
@@ -103,8 +119,12 @@ class _PharmacyShopViewState extends State<PharmacyShopView> {
                       _HeroLine(Icons.place_outlined, address),
                     ],
                     if (((ph['landmark'] ?? '') as String).isNotEmpty)
-                      _HeroLine(Icons.flag_outlined, 'Repère : ${ph['landmark']}'),
-                    for (final l in lines.take(3)) _HeroLine(Icons.schedule_rounded, l),
+                      _HeroLine(
+                        Icons.flag_outlined,
+                        'Repère : ${ph['landmark']}',
+                      ),
+                    for (final l in lines.take(3))
+                      _HeroLine(Icons.schedule_rounded, l),
                     const SizedBox(height: 14),
                     Row(
                       children: [
@@ -112,7 +132,9 @@ class _PharmacyShopViewState extends State<PharmacyShopView> {
                           Expanded(
                             child: FilledButton.icon(
                               onPressed: () => launchUrl(
-                                Uri.parse('https://www.google.com/maps/dir/?api=1&destination=$lat,$lon'),
+                                Uri.parse(
+                                  'https://www.google.com/maps/dir/?api=1&destination=$lat,$lon',
+                                ),
                                 mode: LaunchMode.externalApplication,
                               ),
                               style: FilledButton.styleFrom(
@@ -120,7 +142,10 @@ class _PharmacyShopViewState extends State<PharmacyShopView> {
                                 foregroundColor: AppColors.primary,
                                 minimumSize: const Size(0, 44),
                               ),
-                              icon: const Icon(Icons.directions_rounded, size: 18),
+                              icon: const Icon(
+                                Icons.directions_rounded,
+                                size: 18,
+                              ),
                               label: const Text('Itinéraire'),
                             ),
                           ),
@@ -128,10 +153,17 @@ class _PharmacyShopViewState extends State<PharmacyShopView> {
                           if (lat != null) const SizedBox(width: 10),
                           Expanded(
                             child: OutlinedButton.icon(
-                              onPressed: () => launchUrl(Uri(scheme: 'tel', path: phone.replaceAll(' ', ''))),
+                              onPressed: () => launchUrl(
+                                Uri(
+                                  scheme: 'tel',
+                                  path: phone.replaceAll(' ', ''),
+                                ),
+                              ),
                               style: OutlinedButton.styleFrom(
                                 foregroundColor: Colors.white,
-                                side: BorderSide(color: Colors.white.withValues(alpha: 0.5)),
+                                side: BorderSide(
+                                  color: Colors.white.withValues(alpha: 0.5),
+                                ),
                                 minimumSize: const Size(0, 44),
                               ),
                               icon: const Icon(Icons.call_rounded, size: 18),
@@ -149,15 +181,21 @@ class _PharmacyShopViewState extends State<PharmacyShopView> {
                 onChanged: (v) => setState(() => _filter = v),
                 decoration: const InputDecoration(
                   hintText: 'Chercher dans cette pharmacie',
-                  prefixIcon: Icon(Icons.search_rounded, color: AppColors.textHint),
+                  prefixIcon: Icon(
+                    Icons.search_rounded,
+                    color: AppColors.textHint,
+                  ),
                 ),
               ),
-              SectionTitle('${shown.length} produit${shown.length > 1 ? 's' : ''} en vente'),
+              SectionTitle(
+                '${shown.length} produit${shown.length > 1 ? 's' : ''} en vente',
+              ),
               if (shown.isEmpty)
                 const EmptyState(
                   icon: Icons.inventory_2_outlined,
                   title: 'Aucun produit trouvé',
-                  message: 'Cette pharmacie ne vend pas encore ce produit sur APHYA.',
+                  message:
+                      'Cette pharmacie ne vend pas encore ce produit sur APHYA.',
                 )
               else
                 ProductGrid(items: shown, showPharmacy: false),
@@ -191,7 +229,11 @@ class _OpenBadge extends StatelessWidget {
       Flexible(
         child: Text(
           text,
-          style: TextStyle(color: Colors.white.withValues(alpha: 0.9), fontWeight: FontWeight.w700, fontSize: 13),
+          style: TextStyle(
+            color: Colors.white.withValues(alpha: 0.9),
+            fontWeight: FontWeight.w700,
+            fontSize: 13,
+          ),
         ),
       ),
     ],
@@ -213,7 +255,14 @@ class _HeroLine extends StatelessWidget {
         Icon(icon, size: 16, color: Colors.white70),
         const SizedBox(width: 8),
         Expanded(
-          child: Text(text, style: TextStyle(color: Colors.white.withValues(alpha: 0.88), fontSize: 13, height: 1.4)),
+          child: Text(
+            text,
+            style: TextStyle(
+              color: Colors.white.withValues(alpha: 0.88),
+              fontSize: 13,
+              height: 1.4,
+            ),
+          ),
         ),
       ],
     ),

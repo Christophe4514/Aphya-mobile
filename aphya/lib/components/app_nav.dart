@@ -183,8 +183,12 @@ class AdaptiveShell extends StatelessWidget {
                   fontWeight: FontWeight.w700,
                   fontSize: 12,
                 ),
-                selectedIconTheme: const IconThemeData(color: AppColors.primary),
-                unselectedIconTheme: const IconThemeData(color: AppColors.textSecondary),
+                selectedIconTheme: const IconThemeData(
+                  color: AppColors.primary,
+                ),
+                unselectedIconTheme: const IconThemeData(
+                  color: AppColors.textSecondary,
+                ),
                 destinations: [
                   for (final (i, it) in items.indexed)
                     NavigationRailDestination(

@@ -19,15 +19,30 @@ class PharmacyShell extends StatelessWidget {
   @override
   Widget build(BuildContext context) => const ProShell(
     tabs: [
-      (icon: Icons.home_outlined, selected: Icons.home_rounded, label: 'Accueil', page: ProHomeView()),
+      (
+        icon: Icons.home_outlined,
+        selected: Icons.home_rounded,
+        label: 'Accueil',
+        page: ProHomeView(),
+      ),
       (
         icon: Icons.shopping_bag_outlined,
         selected: Icons.shopping_bag_rounded,
         label: 'Commandes',
         page: PharmacyOrdersView(),
       ),
-      (icon: Icons.point_of_sale_outlined, selected: Icons.point_of_sale_rounded, label: 'Caisse', page: PosView()),
-      (icon: Icons.inventory_2_outlined, selected: Icons.inventory_2_rounded, label: 'Stock', page: StockView()),
+      (
+        icon: Icons.point_of_sale_outlined,
+        selected: Icons.point_of_sale_rounded,
+        label: 'Caisse',
+        page: PosView(),
+      ),
+      (
+        icon: Icons.inventory_2_outlined,
+        selected: Icons.inventory_2_rounded,
+        label: 'Stock',
+        page: StockView(),
+      ),
     ],
   );
 }
@@ -78,15 +93,21 @@ class _PharmacyOrdersViewState extends State<PharmacyOrdersView> {
                 padding: const EdgeInsets.fromLTRB(16, 4, 16, 32),
                 children: [
                   if (items.isEmpty)
-                    const EmptyState(icon: Icons.shopping_bag_outlined, title: 'Aucune commande ici'),
+                    const EmptyState(
+                      icon: Icons.shopping_bag_outlined,
+                      title: 'Aucune commande ici',
+                    ),
                   for (final o in items) ...[
                     OrderTile(
                       order: o,
                       forPharmacy: true,
                       onTap: () async {
-                        await Navigator.of(context).push(MaterialPageRoute(
-                          builder: (_) => PharmacyOrderView(orderId: o['id'] as int),
-                        ));
+                        await Navigator.of(context).push(
+                          MaterialPageRoute(
+                            builder: (_) =>
+                                PharmacyOrderView(orderId: o['id'] as int),
+                          ),
+                        );
                         reload();
                       },
                     ),
@@ -122,7 +143,8 @@ class PharmacyOrderView extends StatelessWidget {
           Future<void> act(Map<String, dynamic> body) async {
             try {
               final res = await api.post(path, body);
-              if (context.mounted) showMessage(context, res['detail'] as String);
+              if (context.mounted)
+                showMessage(context, res['detail'] as String);
               reload();
             } on ApiException catch (e) {
               if (context.mounted) showMessage(context, e.message);
@@ -133,16 +155,29 @@ class PharmacyOrderView extends StatelessWidget {
           return ListView(
             padding: const EdgeInsets.fromLTRB(16, 12, 16, 32),
             children: [
-              Text('Patient : ${o['patient']}', style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 16)),
+              Text(
+                'Patient : ${o['patient']}',
+                style: const TextStyle(
+                  fontWeight: FontWeight.w800,
+                  fontSize: 16,
+                ),
+              ),
               if (allergies.isNotEmpty)
-                Text('Allergies déclarées : ${allergies.join(', ')}',
-                    style: const TextStyle(color: AppColors.danger, fontWeight: FontWeight.w700)),
+                Text(
+                  'Allergies déclarées : ${allergies.join(', ')}',
+                  style: const TextStyle(
+                    color: AppColors.danger,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
               const SizedBox(height: 10),
               OrderSummary(order: o),
               if ((o['paid_at'] as String).isNotEmpty) ...[
                 const SizedBox(height: 12),
-                Text('Payée le ${o['paid_at']} · ${o['payment']}'
-                    '${(o['payment_reference'] as String).isEmpty ? '' : ' · réf. ${o['payment_reference']}'}'),
+                Text(
+                  'Payée le ${o['paid_at']} · ${o['payment']}'
+                  '${(o['payment_reference'] as String).isEmpty ? '' : ' · réf. ${o['payment_reference']}'}',
+                ),
               ],
               if (actions['pay'] == true) ...[
                 const SectionTitle('Encaisser'),
@@ -162,17 +197,24 @@ class PharmacyOrderView extends StatelessWidget {
               if (actions['complete'] == true) ...[
                 const SizedBox(height: 16),
                 FilledButton(
-                  onPressed: () => act({'action': 'complete'}).catchError((_) {}),
+                  onPressed: () =>
+                      act({'action': 'complete'}).catchError((_) {}),
                   child: const Text('Médicaments remis au patient'),
                 ),
               ],
               if (actions['cancel'] == true) ...[
                 const SizedBox(height: 12),
                 OutlinedButton(
-                  style: OutlinedButton.styleFrom(foregroundColor: AppColors.danger),
+                  style: OutlinedButton.styleFrom(
+                    foregroundColor: AppColors.danger,
+                  ),
                   onPressed: () async {
                     final reason = await _askReason(context);
-                    if (reason != null) await act({'action': 'cancel', 'reason': reason}).catchError((_) {});
+                    if (reason != null)
+                      await act({
+                        'action': 'cancel',
+                        'reason': reason,
+                      }).catchError((_) {});
                   },
                   child: const Text('Annuler la réservation'),
                 ),
@@ -191,10 +233,19 @@ Future<String?> _askReason(BuildContext context) async {
     context: context,
     builder: (d) => AlertDialog(
       title: const Text('Motif'),
-      content: TextField(controller: c, decoration: const InputDecoration(hintText: 'Produit indisponible…')),
+      content: TextField(
+        controller: c,
+        decoration: const InputDecoration(hintText: 'Produit indisponible…'),
+      ),
       actions: [
-        TextButton(onPressed: () => Navigator.pop(d, false), child: const Text('Retour')),
-        TextButton(onPressed: () => Navigator.pop(d, true), child: const Text('Valider')),
+        TextButton(
+          onPressed: () => Navigator.pop(d, false),
+          child: const Text('Retour'),
+        ),
+        TextButton(
+          onPressed: () => Navigator.pop(d, true),
+          child: const Text('Valider'),
+        ),
       ],
     ),
   );
@@ -227,9 +278,18 @@ class _PosViewState extends State<PosView> {
         final items = listOf(data['items']);
         final byId = {for (final s in items) s['id'] as int: s};
         _cart.removeWhere((id, _) => !byId.containsKey(id));
-        final total = _cart.entries.fold<num>(0, (t, e) => t + (byId[e.key]!['price'] as num) * e.value);
+        final total = _cart.entries.fold<num>(
+          0,
+          (t, e) => t + (byId[e.key]!['price'] as num) * e.value,
+        );
         final shown = items
-            .where((s) => _q.isEmpty || (s['name'] as String).toLowerCase().contains(_q.toLowerCase()))
+            .where(
+              (s) =>
+                  _q.isEmpty ||
+                  (s['name'] as String).toLowerCase().contains(
+                    _q.toLowerCase(),
+                  ),
+            )
             .toList();
         return ListView(
           padding: const EdgeInsets.fromLTRB(16, 0, 16, 32),
@@ -239,19 +299,31 @@ class _PosViewState extends State<PosView> {
               eyebrow: 'Espace pharmacie',
               trailing: TextButton.icon(
                 onPressed: () => Navigator.of(context).push(
-                  MaterialPageRoute(builder: (_) => const PrescriptionCounterView()),
+                  MaterialPageRoute(
+                    builder: (_) => const PrescriptionCounterView(),
+                  ),
                 ),
                 icon: const Icon(Icons.qr_code_2),
                 label: const Text('Ordonnance'),
               ),
             ),
-            if (_receipt != null) ...[ReceiptCard(sale: _receipt!), const SizedBox(height: 12)],
+            if (_receipt != null) ...[
+              ReceiptCard(sale: _receipt!),
+              const SizedBox(height: 12),
+            ],
             TextField(
-              decoration: const InputDecoration(prefixIcon: Icon(Icons.search), hintText: 'Chercher un produit'),
+              decoration: const InputDecoration(
+                prefixIcon: Icon(Icons.search),
+                hintText: 'Chercher un produit',
+              ),
               onChanged: (v) => setState(() => _q = v.trim()),
             ),
             const SizedBox(height: 10),
-            if (shown.isEmpty) const EmptyState(icon: Icons.inventory_2_outlined, title: 'Aucun produit en vente'),
+            if (shown.isEmpty)
+              const EmptyState(
+                icon: Icons.inventory_2_outlined,
+                title: 'Aucun produit en vente',
+              ),
             for (final s in shown.take(40))
               Card(
                 margin: const EdgeInsets.only(bottom: 8),
@@ -261,12 +333,17 @@ class _PosViewState extends State<PosView> {
                   side: const BorderSide(color: AppColors.border),
                 ),
                 child: ListTile(
-                  title: Text(s['name'] as String, style: const TextStyle(fontWeight: FontWeight.w700)),
-                  subtitle: Text([
-                    s['price_label'],
-                    '${s['quantity']} en stock',
-                    if (s['requires_prescription'] == true) 'sur ordonnance',
-                  ].join(' · ')),
+                  title: Text(
+                    s['name'] as String,
+                    style: const TextStyle(fontWeight: FontWeight.w700),
+                  ),
+                  subtitle: Text(
+                    [
+                      s['price_label'],
+                      '${s['quantity']} en stock',
+                      if (s['requires_prescription'] == true) 'sur ordonnance',
+                    ].join(' · '),
+                  ),
                   trailing: Row(
                     mainAxisSize: MainAxisSize.min,
                     children: [
@@ -275,16 +352,28 @@ class _PosViewState extends State<PosView> {
                           icon: const Icon(Icons.remove_circle_outline),
                           onPressed: () => setState(() {
                             final n = _cart[s['id'] as int]! - 1;
-                            n > 0 ? _cart[s['id'] as int] = n : _cart.remove(s['id']);
+                            n > 0
+                                ? _cart[s['id'] as int] = n
+                                : _cart.remove(s['id']);
                           }),
                         ),
-                        Text('${_cart[s['id']]}', style: const TextStyle(fontWeight: FontWeight.w800)),
+                        Text(
+                          '${_cart[s['id']]}',
+                          style: const TextStyle(fontWeight: FontWeight.w800),
+                        ),
                       ],
                       IconButton(
-                        icon: const Icon(Icons.add_circle_outline, color: AppColors.primary),
-                        onPressed: (_cart[s['id']] ?? 0) >= (s['quantity'] as int)
+                        icon: const Icon(
+                          Icons.add_circle_outline,
+                          color: AppColors.primary,
+                        ),
+                        onPressed:
+                            (_cart[s['id']] ?? 0) >= (s['quantity'] as int)
                             ? null
-                            : () => setState(() => _cart[s['id'] as int] = (_cart[s['id']] ?? 0) + 1),
+                            : () => setState(
+                                () => _cart[s['id'] as int] =
+                                    (_cart[s['id']] ?? 0) + 1,
+                              ),
                       ),
                     ],
                   ),
@@ -296,12 +385,17 @@ class _PosViewState extends State<PosView> {
                 child: PaymentForm(
                   options: data['payment'] as Map<String, dynamic>,
                   total: formatCdf(total),
-                  paperNeeded: _cart.keys.any((id) => byId[id]!['requires_prescription'] == true),
+                  paperNeeded: _cart.keys.any(
+                    (id) => byId[id]!['requires_prescription'] == true,
+                  ),
                   submitLabel: 'Enregistrer la vente',
                   onSubmit: (p) async {
                     try {
                       final res = await api.post('pharmacy/pos/sale/', {
-                        'cart': [for (final e in _cart.entries) {'id': e.key, 'quantity': e.value}],
+                        'cart': [
+                          for (final e in _cart.entries)
+                            {'id': e.key, 'quantity': e.value},
+                        ],
                         ...p,
                       });
                       if (!context.mounted) return;
@@ -330,7 +424,8 @@ class PrescriptionCounterView extends StatefulWidget {
   const PrescriptionCounterView({super.key});
 
   @override
-  State<PrescriptionCounterView> createState() => _PrescriptionCounterViewState();
+  State<PrescriptionCounterView> createState() =>
+      _PrescriptionCounterViewState();
 }
 
 class _PrescriptionCounterViewState extends State<PrescriptionCounterView> {
@@ -354,12 +449,17 @@ class _PrescriptionCounterViewState extends State<PrescriptionCounterView> {
       _sale = null;
     });
     try {
-      final rx = await SessionScope.read(context).api.get('pharmacy/prescription/', query: {'code': _code.text.trim()});
+      final rx = await SessionScope.read(
+        context,
+      ).api.get('pharmacy/prescription/', query: {'code': _code.text.trim()});
       setState(() {
         _rx = rx;
         _qty
           ..clear()
-          ..addAll({for (final i in listOf(rx['items'])) '${i['id']}': i['sellable'] as int});
+          ..addAll({
+            for (final i in listOf(rx['items']))
+              '${i['id']}': i['sellable'] as int,
+          });
       });
     } on ApiException catch (e) {
       setState(() {
@@ -385,25 +485,43 @@ class _PrescriptionCounterViewState extends State<PrescriptionCounterView> {
                 child: TextField(
                   controller: _code,
                   textCapitalization: TextCapitalization.characters,
-                  decoration: const InputDecoration(labelText: "Code de l'ordonnance"),
+                  decoration: const InputDecoration(
+                    labelText: "Code de l'ordonnance",
+                  ),
                   onSubmitted: (_) => _lookup(),
                 ),
               ),
               const SizedBox(width: 10),
-              FilledButton(onPressed: _busy ? null : _lookup, child: const Text('Vérifier')),
+              FilledButton(
+                onPressed: _busy ? null : _lookup,
+                child: const Text('Vérifier'),
+              ),
             ],
           ),
-          if (_error != null) ...[const SizedBox(height: 12), ErrorBox(_error!)],
-          if (_sale != null) ...[const SizedBox(height: 12), ReceiptCard(sale: _sale!)],
+          if (_error != null) ...[
+            const SizedBox(height: 12),
+            ErrorBox(_error!),
+          ],
+          if (_sale != null) ...[
+            const SizedBox(height: 12),
+            ReceiptCard(sale: _sale!),
+          ],
           if (rx != null) ...[
             const SizedBox(height: 16),
-            Text(rx['patient'] as String, style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 17)),
-            Text('${rx['doctor']} · ${rx['date']} · ${rx['status_label']}',
-                style: const TextStyle(color: AppColors.textSecondary)),
+            Text(
+              rx['patient'] as String,
+              style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 17),
+            ),
+            Text(
+              '${rx['doctor']} · ${rx['date']} · ${rx['status_label']}',
+              style: const TextStyle(color: AppColors.textSecondary),
+            ),
             if (rx['doctor_ok'] != true)
               const Padding(
                 padding: EdgeInsets.only(top: 8),
-                child: ErrorBox("Le médecin n'est plus agréé : l'ordonnance ne peut pas être servie."),
+                child: ErrorBox(
+                  "Le médecin n'est plus agréé : l'ordonnance ne peut pas être servie.",
+                ),
               ),
             const SectionTitle('Médicaments'),
             for (final i in listOf(rx['items']))
@@ -411,17 +529,31 @@ class _PrescriptionCounterViewState extends State<PrescriptionCounterView> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text('${i['name']}${(i['dosage'] as String).isEmpty ? '' : ' · ${i['dosage']}'}',
-                        style: const TextStyle(fontWeight: FontWeight.w800)),
-                    Text('Prescrit ${i['prescribed']} · déjà servi ${i['served']} · reste ${i['remaining']}'),
+                    Text(
+                      '${i['name']}${(i['dosage'] as String).isEmpty ? '' : ' · ${i['dosage']}'}',
+                      style: const TextStyle(fontWeight: FontWeight.w800),
+                    ),
+                    Text(
+                      'Prescrit ${i['prescribed']} · déjà servi ${i['served']} · reste ${i['remaining']}',
+                    ),
                     Text(
                       i['stock'] == null
                           ? 'Pas en stock dans votre officine'
                           : 'En stock : ${i['stock']['name']} · ${i['stock']['price']} · ${i['stock']['available']} dispo',
-                      style: TextStyle(color: i['stock'] == null ? AppColors.danger : AppColors.textSecondary),
+                      style: TextStyle(
+                        color: i['stock'] == null
+                            ? AppColors.danger
+                            : AppColors.textSecondary,
+                      ),
                     ),
                     for (final a in (i['alerts'] as List).cast<String>())
-                      Text(a, style: const TextStyle(color: AppColors.danger, fontWeight: FontWeight.w700)),
+                      Text(
+                        a,
+                        style: const TextStyle(
+                          color: AppColors.danger,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
                     if ((i['sellable'] as int) > 0)
                       Row(
                         children: [
@@ -429,14 +561,25 @@ class _PrescriptionCounterViewState extends State<PrescriptionCounterView> {
                           const Spacer(),
                           IconButton(
                             onPressed: (_qty['${i['id']}'] ?? 0) > 0
-                                ? () => setState(() => _qty['${i['id']}'] = _qty['${i['id']}']! - 1)
+                                ? () => setState(
+                                    () => _qty['${i['id']}'] =
+                                        _qty['${i['id']}']! - 1,
+                                  )
                                 : null,
                             icon: const Icon(Icons.remove_circle_outline),
                           ),
-                          Text('${_qty['${i['id']}']}', style: const TextStyle(fontWeight: FontWeight.w800)),
+                          Text(
+                            '${_qty['${i['id']}']}',
+                            style: const TextStyle(fontWeight: FontWeight.w800),
+                          ),
                           IconButton(
-                            onPressed: (_qty['${i['id']}'] ?? 0) < (i['sellable'] as int)
-                                ? () => setState(() => _qty['${i['id']}'] = _qty['${i['id']}']! + 1)
+                            onPressed:
+                                (_qty['${i['id']}'] ?? 0) <
+                                    (i['sellable'] as int)
+                                ? () => setState(
+                                    () => _qty['${i['id']}'] =
+                                        _qty['${i['id']}']! + 1,
+                                  )
                                 : null,
                             icon: const Icon(Icons.add_circle_outline),
                           ),
@@ -454,11 +597,10 @@ class _PrescriptionCounterViewState extends State<PrescriptionCounterView> {
                   submitLabel: 'Délivrer et encaisser',
                   onSubmit: (p) async {
                     try {
-                      final res = await SessionScope.read(context).api.post('pharmacy/prescription/', {
-                        'code': rx['code'],
-                        'quantities': _qty,
-                        ...p,
-                      });
+                      final res = await SessionScope.read(context).api.post(
+                        'pharmacy/prescription/',
+                        {'code': rx['code'], 'quantities': _qty, ...p},
+                      );
                       if (!context.mounted) return;
                       showMessage(context, res['detail'] as String);
                       final sale = res['sale'] as Map<String, dynamic>;
@@ -500,10 +642,15 @@ class _StockViewState extends State<StockView> {
     super.dispose();
   }
 
-  Future<void> _edit(Map<String, dynamic>? lot, List<Map<String, dynamic>> catalog) async {
-    final saved = await Navigator.of(context).push<bool>(MaterialPageRoute(
-      builder: (_) => LotView(lot: lot, catalog: catalog),
-    ));
+  Future<void> _edit(
+    Map<String, dynamic>? lot,
+    List<Map<String, dynamic>> catalog,
+  ) async {
+    final saved = await Navigator.of(context).push<bool>(
+      MaterialPageRoute(
+        builder: (_) => LotView(lot: lot, catalog: catalog),
+      ),
+    );
     if (saved == true) _loader.currentState?.reload();
   }
 
@@ -512,10 +659,13 @@ class _StockViewState extends State<StockView> {
     final api = SessionScope.of(context).api;
     return ApiLoader(
       key: _loader,
-      load: () => api.get('pharmacy/stock/', query: {
-        if (_filter.isNotEmpty) 'filtre': _filter,
-        if (_q.isNotEmpty) 'q': _q,
-      }),
+      load: () => api.get(
+        'pharmacy/stock/',
+        query: {
+          if (_filter.isNotEmpty) 'filtre': _filter,
+          if (_q.isNotEmpty) 'q': _q,
+        },
+      ),
       builder: (context, data, reload) {
         final items = listOf(data['items']);
         final catalog = listOf(data['catalog']);
@@ -532,7 +682,10 @@ class _StockViewState extends State<StockView> {
               ),
             ),
             TextField(
-              decoration: const InputDecoration(prefixIcon: Icon(Icons.search), hintText: 'Chercher un produit'),
+              decoration: const InputDecoration(
+                prefixIcon: Icon(Icons.search),
+                hintText: 'Chercher un produit',
+              ),
               onChanged: (v) {
                 _debounce?.cancel();
                 _debounce = Timer(const Duration(milliseconds: 400), () {
@@ -567,7 +720,11 @@ class _StockViewState extends State<StockView> {
               ),
             ),
             const SizedBox(height: 10),
-            if (items.isEmpty) const EmptyState(icon: Icons.inventory_2_outlined, title: 'Aucun lot'),
+            if (items.isEmpty)
+              const EmptyState(
+                icon: Icons.inventory_2_outlined,
+                title: 'Aucun lot',
+              ),
             for (final s in items) ...[
               AppCard(
                 onTap: () => _edit(s, catalog),
@@ -577,31 +734,54 @@ class _StockViewState extends State<StockView> {
                     Row(
                       children: [
                         Expanded(
-                          child: Text(s['name'] as String, style: const TextStyle(fontWeight: FontWeight.w800)),
+                          child: Text(
+                            s['name'] as String,
+                            style: const TextStyle(fontWeight: FontWeight.w800),
+                          ),
                         ),
-                        Text(s['price_label'] as String, style: const TextStyle(fontWeight: FontWeight.w700)),
+                        Text(
+                          s['price_label'] as String,
+                          style: const TextStyle(fontWeight: FontWeight.w700),
+                        ),
                       ],
                     ),
                     const SizedBox(height: 4),
                     Text(
                       [
                         '${s['quantity']} unités',
-                        if ((s['batch'] as String).isNotEmpty) 'lot ${s['batch']}',
-                        if ((s['expiry_label'] as String).isNotEmpty) 'péremption ${s['expiry_label']}',
+                        if ((s['batch'] as String).isNotEmpty)
+                          'lot ${s['batch']}',
+                        if ((s['expiry_label'] as String).isNotEmpty)
+                          'péremption ${s['expiry_label']}',
                       ].join(' · '),
-                      style: const TextStyle(color: AppColors.textSecondary, fontSize: 12.5),
+                      style: const TextStyle(
+                        color: AppColors.textSecondary,
+                        fontSize: 12.5,
+                      ),
                     ),
                     const SizedBox(height: 6),
                     Wrap(
                       spacing: 12,
                       children: [
-                        if (s['expired'] == true) const StatusDot('Périmé', color: AppColors.danger),
+                        if (s['expired'] == true)
+                          const StatusDot('Périmé', color: AppColors.danger),
                         if (s['expired'] != true && s['expiring'] == true)
-                          const StatusDot('Péremption proche', color: AppColors.warning),
-                        if (s['low'] == true) const StatusDot('Stock faible', color: AppColors.warning),
+                          const StatusDot(
+                            'Péremption proche',
+                            color: AppColors.warning,
+                          ),
+                        if (s['low'] == true)
+                          const StatusDot(
+                            'Stock faible',
+                            color: AppColors.warning,
+                          ),
                         StatusDot(
-                          s['is_active'] == true ? 'En vente' : 'Retiré de la vente',
-                          color: s['is_active'] == true ? AppColors.success : AppColors.textSecondary,
+                          s['is_active'] == true
+                              ? 'En vente'
+                              : 'Retiré de la vente',
+                          color: s['is_active'] == true
+                              ? AppColors.success
+                              : AppColors.textSecondary,
                         ),
                       ],
                     ),
@@ -629,12 +809,20 @@ class LotView extends StatefulWidget {
 }
 
 class _LotViewState extends State<LotView> {
-  late final _qty = TextEditingController(text: widget.lot == null ? '' : '${widget.lot!['quantity']}');
-  late final _price = TextEditingController(
-    text: widget.lot == null ? '' : (widget.lot!['price'] as num).toStringAsFixed(0),
+  late final _qty = TextEditingController(
+    text: widget.lot == null ? '' : '${widget.lot!['quantity']}',
   );
-  late final _batch = TextEditingController(text: (widget.lot?['batch'] ?? '') as String);
-  late final _threshold = TextEditingController(text: '${widget.lot?['threshold'] ?? 10}');
+  late final _price = TextEditingController(
+    text: widget.lot == null
+        ? ''
+        : (widget.lot!['price'] as num).toStringAsFixed(0),
+  );
+  late final _batch = TextEditingController(
+    text: (widget.lot?['batch'] ?? '') as String,
+  );
+  late final _threshold = TextEditingController(
+    text: '${widget.lot?['threshold'] ?? 10}',
+  );
   late String _expiry = (widget.lot?['expiry'] ?? '') as String;
   late bool _active = (widget.lot?['is_active'] ?? true) as bool;
   int? _medication;
@@ -689,7 +877,9 @@ class _LotViewState extends State<LotView> {
   Widget build(BuildContext context) {
     final parts = _expiry.split('-');
     return Scaffold(
-      appBar: AppBar(title: Text(_isNew ? 'Entrée de stock' : widget.lot!['name'] as String)),
+      appBar: AppBar(
+        title: Text(_isNew ? 'Entrée de stock' : widget.lot!['name'] as String),
+      ),
       body: ListView(
         padding: const EdgeInsets.fromLTRB(16, 12, 16, 32),
         children: [
@@ -697,10 +887,15 @@ class _LotViewState extends State<LotView> {
             DropdownButtonFormField<int>(
               initialValue: _medication,
               isExpanded: true,
-              decoration: const InputDecoration(labelText: 'Produit du catalogue'),
+              decoration: const InputDecoration(
+                labelText: 'Produit du catalogue',
+              ),
               items: [
                 for (final m in widget.catalog)
-                  DropdownMenuItem(value: m['id'] as int, child: Text(m['name'] as String)),
+                  DropdownMenuItem(
+                    value: m['id'] as int,
+                    child: Text(m['name'] as String),
+                  ),
               ],
               onChanged: (v) => setState(() => _medication = v),
             ),
@@ -709,7 +904,9 @@ class _LotViewState extends State<LotView> {
           TextField(
             controller: _qty,
             keyboardType: TextInputType.number,
-            decoration: InputDecoration(labelText: _isNew ? 'Quantité reçue' : 'Quantité en stock'),
+            decoration: InputDecoration(
+              labelText: _isNew ? 'Quantité reçue' : 'Quantité en stock',
+            ),
           ),
           const SizedBox(height: 12),
           TextField(
@@ -718,7 +915,10 @@ class _LotViewState extends State<LotView> {
             decoration: const InputDecoration(labelText: 'Prix de vente (CDF)'),
           ),
           const SizedBox(height: 12),
-          TextField(controller: _batch, decoration: const InputDecoration(labelText: 'Numéro de lot')),
+          TextField(
+            controller: _batch,
+            decoration: const InputDecoration(labelText: 'Numéro de lot'),
+          ),
           const SizedBox(height: 12),
           InkWell(
             onTap: () async {
@@ -727,35 +927,55 @@ class _LotViewState extends State<LotView> {
                 context: context,
                 firstDate: _isNew ? now : DateTime(now.year - 3),
                 lastDate: DateTime(now.year + 10),
-                initialDate: _expiry.isEmpty ? now : DateTime.tryParse(_expiry) ?? now,
+                initialDate: _expiry.isEmpty
+                    ? now
+                    : DateTime.tryParse(_expiry) ?? now,
               );
               if (picked != null) {
-                setState(() => _expiry =
-                    '${picked.year}-${picked.month.toString().padLeft(2, '0')}-${picked.day.toString().padLeft(2, '0')}');
+                setState(
+                  () => _expiry =
+                      '${picked.year}-${picked.month.toString().padLeft(2, '0')}-${picked.day.toString().padLeft(2, '0')}',
+                );
               }
             },
             child: InputDecorator(
-              decoration: const InputDecoration(labelText: 'Date de péremption'),
-              child: Text(_expiry.isEmpty ? 'Choisir' : '${parts[2]}/${parts[1]}/${parts[0]}'),
+              decoration: const InputDecoration(
+                labelText: 'Date de péremption',
+              ),
+              child: Text(
+                _expiry.isEmpty
+                    ? 'Choisir'
+                    : '${parts[2]}/${parts[1]}/${parts[0]}',
+              ),
             ),
           ),
           const SizedBox(height: 12),
           TextField(
             controller: _threshold,
             keyboardType: TextInputType.number,
-            decoration: const InputDecoration(labelText: "Seuil d'alerte stock faible"),
+            decoration: const InputDecoration(
+              labelText: "Seuil d'alerte stock faible",
+            ),
           ),
           if (!_isNew)
             SwitchListTile(
               contentPadding: EdgeInsets.zero,
               title: const Text('En vente'),
-              subtitle: const Text('Un lot périmé ou sans prix reste retiré de la vente.'),
+              subtitle: const Text(
+                'Un lot périmé ou sans prix reste retiré de la vente.',
+              ),
               value: _active,
               onChanged: (v) => setState(() => _active = v),
             ),
-          if (_error != null) ...[const SizedBox(height: 12), ErrorBox(_error!)],
+          if (_error != null) ...[
+            const SizedBox(height: 12),
+            ErrorBox(_error!),
+          ],
           const SizedBox(height: 16),
-          FilledButton(onPressed: _busy ? null : _save, child: Text(_busy ? 'Enregistrement…' : 'Enregistrer')),
+          FilledButton(
+            onPressed: _busy ? null : _save,
+            child: Text(_busy ? 'Enregistrement…' : 'Enregistrer'),
+          ),
         ],
       ),
     );

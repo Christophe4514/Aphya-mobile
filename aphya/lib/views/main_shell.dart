@@ -37,10 +37,26 @@ class _MainShellState extends State<MainShell> {
 
   static const List<NavItem> _tabs = [
     (icon: Icons.home_outlined, selected: Icons.home_rounded, label: 'Accueil'),
-    (icon: Icons.search_rounded, selected: Icons.saved_search_rounded, label: 'Chercher'),
-    (icon: Icons.favorite_border_rounded, selected: Icons.favorite_rounded, label: 'Ma santé'),
-    (icon: Icons.shopping_bag_outlined, selected: Icons.shopping_bag_rounded, label: 'Commandes'),
-    (icon: Icons.person_outline_rounded, selected: Icons.person_rounded, label: 'Moi'),
+    (
+      icon: Icons.search_rounded,
+      selected: Icons.saved_search_rounded,
+      label: 'Chercher',
+    ),
+    (
+      icon: Icons.favorite_border_rounded,
+      selected: Icons.favorite_rounded,
+      label: 'Ma santé',
+    ),
+    (
+      icon: Icons.shopping_bag_outlined,
+      selected: Icons.shopping_bag_rounded,
+      label: 'Commandes',
+    ),
+    (
+      icon: Icons.person_outline_rounded,
+      selected: Icons.person_rounded,
+      label: 'Moi',
+    ),
   ];
 
   @override
@@ -91,12 +107,13 @@ class _MainShellState extends State<MainShell> {
       tooltip: 'Notifications',
       onPressed: () => _push(const NotificationsView()),
     );
-    Widget tab(String title, Widget body, {List<Widget> actions = const []}) => Column(
-      children: [
-        PageBody(child: TabHeader(title, actions: actions)),
-        Expanded(child: body),
-      ],
-    );
+    Widget tab(String title, Widget body, {List<Widget> actions = const []}) =>
+        Column(
+          children: [
+            PageBody(child: TabHeader(title, actions: actions)),
+            Expanded(child: body),
+          ],
+        );
     return PopScope(
       // Le bouton retour ramène d'abord à l'accueil.
       canPop: _index == 0,

@@ -31,7 +31,9 @@ class _OnboardingViewState extends State<OnboardingView> {
   Future<void> _activate() async {
     final session = SessionScope.read(context);
     try {
-      final res = await session.api.post('onboarding/activate/', {'key': _key.text.trim()});
+      final res = await session.api.post('onboarding/activate/', {
+        'key': _key.text.trim(),
+      });
       if (!mounted) return;
       showMessage(context, res['detail'] as String);
       session.updateUser(res['user'] as Map<String, dynamic>);
@@ -55,7 +57,10 @@ class _OnboardingViewState extends State<OnboardingView> {
       appBar: AppBar(
         title: const AphyaLogo(size: 22),
         actions: [
-          TextButton(onPressed: () => session.logout(), child: const Text('Déconnexion')),
+          TextButton(
+            onPressed: () => session.logout(),
+            child: const Text('Déconnexion'),
+          ),
         ],
       ),
       body: ApiLoader(
@@ -71,30 +76,51 @@ class _OnboardingViewState extends State<OnboardingView> {
             children: [
               Text(
                 "Dossier d'agrément",
-                style: const TextStyle(fontFamily: AppTheme.titleFont, fontSize: 24, fontWeight: FontWeight.w700),
+                style: const TextStyle(
+                  fontFamily: AppTheme.titleFont,
+                  fontSize: 24,
+                  fontWeight: FontWeight.w700,
+                ),
               ),
               const SizedBox(height: 4),
               Text(
                 "Votre compte $kind s'ouvre après la vérification de votre dossier par l'équipe APHYA.",
-                style: const TextStyle(color: AppColors.textSecondary, height: 1.45),
+                style: const TextStyle(
+                  color: AppColors.textSecondary,
+                  height: 1.45,
+                ),
               ),
               const SizedBox(height: 14),
               AppCard(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    StatusDot(d['status_label'] as String, color: _statusColor(d['status'] as String)),
+                    StatusDot(
+                      d['status_label'] as String,
+                      color: _statusColor(d['status'] as String),
+                    ),
                     if ((d['reference'] as String).isNotEmpty)
-                      Text('Référence ${d['reference']}', style: const TextStyle(color: AppColors.textSecondary)),
+                      Text(
+                        'Référence ${d['reference']}',
+                        style: const TextStyle(color: AppColors.textSecondary),
+                      ),
                     if ((d['decision_note'] as String).isNotEmpty) ...[
                       const SizedBox(height: 8),
-                      Text(d['decision_note'] as String, style: const TextStyle(height: 1.45)),
+                      Text(
+                        d['decision_note'] as String,
+                        style: const TextStyle(height: 1.45),
+                      ),
                     ],
                     if (d['suspended'] == true)
                       const Padding(
                         padding: EdgeInsets.only(top: 8),
-                        child: Text('Votre compte est suspendu. Contactez APHYA.',
-                            style: TextStyle(color: AppColors.danger, fontWeight: FontWeight.w700)),
+                        child: Text(
+                          'Votre compte est suspendu. Contactez APHYA.',
+                          style: TextStyle(
+                            color: AppColors.danger,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
                       ),
                   ],
                 ),
@@ -105,16 +131,24 @@ class _OnboardingViewState extends State<OnboardingView> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
-                      const Text("Saisissez la clé reçue par e-mail après la validation de votre dossier."),
+                      const Text(
+                        "Saisissez la clé reçue par e-mail après la validation de votre dossier.",
+                      ),
                       const SizedBox(height: 10),
                       TextField(
                         controller: _key,
                         textCapitalization: TextCapitalization.characters,
                         decoration: const InputDecoration(labelText: 'Clé'),
                       ),
-                      if (_error != null) ...[const SizedBox(height: 10), ErrorBox(_error!)],
+                      if (_error != null) ...[
+                        const SizedBox(height: 10),
+                        ErrorBox(_error!),
+                      ],
                       const SizedBox(height: 10),
-                      FilledButton(onPressed: _activate, child: const Text('Activer mon compte')),
+                      FilledButton(
+                        onPressed: _activate,
+                        child: const Text('Activer mon compte'),
+                      ),
                     ],
                   ),
                 ),
@@ -129,9 +163,16 @@ class _OnboardingViewState extends State<OnboardingView> {
                         if (i > 0) const Divider(height: 1),
                         ListTile(
                           title: Text(doc['label'] as String),
-                          subtitle: (doc['note'] as String).isEmpty ? null : Text(doc['note'] as String),
-                          trailing: Text(doc['status'] as String,
-                              style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 12.5)),
+                          subtitle: (doc['note'] as String).isEmpty
+                              ? null
+                              : Text(doc['note'] as String),
+                          trailing: Text(
+                            doc['status'] as String,
+                            style: const TextStyle(
+                              fontWeight: FontWeight.w700,
+                              fontSize: 12.5,
+                            ),
+                          ),
                         ),
                       ],
                     ],
@@ -147,21 +188,43 @@ class _OnboardingViewState extends State<OnboardingView> {
                       for (final f in facts)
                         Padding(
                           padding: const EdgeInsets.only(bottom: 6),
-                          child: Text.rich(TextSpan(children: [
-                            TextSpan(text: '${f['label']} : ', style: const TextStyle(color: AppColors.textSecondary)),
-                            TextSpan(text: f['value'] as String, style: const TextStyle(fontWeight: FontWeight.w700)),
-                          ])),
+                          child: Text.rich(
+                            TextSpan(
+                              children: [
+                                TextSpan(
+                                  text: '${f['label']} : ',
+                                  style: const TextStyle(
+                                    color: AppColors.textSecondary,
+                                  ),
+                                ),
+                                TextSpan(
+                                  text: f['value'] as String,
+                                  style: const TextStyle(
+                                    fontWeight: FontWeight.w700,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
                         ),
                     ],
                   ),
                 ),
               ],
               if (d['editable'] == true) ...[
-                SectionTitle(d['status'] == 'none' ? 'Envoyer le dossier' : 'Corriger le dossier'),
+                SectionTitle(
+                  d['status'] == 'none'
+                      ? 'Envoyer le dossier'
+                      : 'Corriger le dossier',
+                ),
                 AppCard(
                   child: DynamicForm(
-                    fields: ((d['fields'] as List).cast<Map<String, dynamic>>()).map(FieldSpec.fromJson).toList(),
-                    submitLabel: d['status'] == 'none' ? 'Envoyer le dossier' : 'Envoyer les corrections',
+                    fields: ((d['fields'] as List).cast<Map<String, dynamic>>())
+                        .map(FieldSpec.fromJson)
+                        .toList(),
+                    submitLabel: d['status'] == 'none'
+                        ? 'Envoyer le dossier'
+                        : 'Envoyer les corrections',
                     onSubmit: (values, files) async {
                       final fields = <String, String>{};
                       values.forEach((k, v) {
@@ -169,8 +232,13 @@ class _OnboardingViewState extends State<OnboardingView> {
                         fields[k] = v == true ? 'on' : '$v';
                       });
                       try {
-                        final res = await api.upload('onboarding/', fields, files);
-                        if (context.mounted) showMessage(context, res['detail'] as String);
+                        final res = await api.upload(
+                          'onboarding/',
+                          fields,
+                          files,
+                        );
+                        if (context.mounted)
+                          showMessage(context, res['detail'] as String);
                         reload();
                       } on ApiException catch (e) {
                         if (context.mounted) showMessage(context, e.message);
@@ -184,11 +252,24 @@ class _OnboardingViewState extends State<OnboardingView> {
                 for (final e in events)
                   Padding(
                     padding: const EdgeInsets.only(bottom: 8),
-                    child: Text.rich(TextSpan(children: [
-                      TextSpan(text: '${e['date']}  ', style: const TextStyle(color: AppColors.textSecondary)),
-                      TextSpan(text: e['label'] as String, style: const TextStyle(fontWeight: FontWeight.w700)),
-                      if ((e['note'] as String).isNotEmpty) TextSpan(text: ' — ${e['note']}'),
-                    ])),
+                    child: Text.rich(
+                      TextSpan(
+                        children: [
+                          TextSpan(
+                            text: '${e['date']}  ',
+                            style: const TextStyle(
+                              color: AppColors.textSecondary,
+                            ),
+                          ),
+                          TextSpan(
+                            text: e['label'] as String,
+                            style: const TextStyle(fontWeight: FontWeight.w700),
+                          ),
+                          if ((e['note'] as String).isNotEmpty)
+                            TextSpan(text: ' — ${e['note']}'),
+                        ],
+                      ),
+                    ),
                   ),
               ],
             ],

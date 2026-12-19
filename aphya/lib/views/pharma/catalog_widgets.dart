@@ -24,7 +24,11 @@ IconData categoryIcon(String key) => switch (key) {
 };
 
 /// Ajoute un produit au panier et propose d'ouvrir le panier.
-void addToCart(BuildContext context, Map<String, dynamic> p, {int quantity = 1}) {
+void addToCart(
+  BuildContext context,
+  Map<String, dynamic> p, {
+  int quantity = 1,
+}) {
   final cart = CartScope.read(context);
   final stockId = p['stock_id'] as int?;
   if (stockId == null) return;
@@ -80,7 +84,9 @@ class ProductCard extends StatelessWidget {
     final p = product;
     final rx = p['rx'] == true;
     final offers = (p['offers'] as int?) ?? 1;
-    final inCart = CartScope.of(context).quantityOf((p['stock_id'] as int?) ?? -1);
+    final inCart = CartScope.of(
+      context,
+    ).quantityOf((p['stock_id'] as int?) ?? -1);
     final radius = BorderRadius.circular(20);
     return Material(
       color: AppColors.surface,
@@ -95,7 +101,7 @@ class ProductCard extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             AspectRatio(
-              aspectRatio: 1.55,
+              aspectRatio: 2.0,
               child: Container(
                 decoration: const BoxDecoration(
                   gradient: LinearGradient(
@@ -109,7 +115,7 @@ class ProductCard extends StatelessWidget {
                     Center(
                       child: Icon(
                         categoryIcon((p['cat'] ?? '') as String),
-                        size: 40,
+                        size: 34,
                         color: AppColors.primary.withValues(alpha: 0.75),
                       ),
                     ),
@@ -136,18 +142,6 @@ class ProductCard extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      ((p['cat_label'] ?? '') as String).toUpperCase(),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
-                        color: AppColors.primary,
-                        fontSize: 10,
-                        fontWeight: FontWeight.w800,
-                        letterSpacing: 0.6,
-                      ),
-                    ),
-                    const SizedBox(height: 3),
-                    Text(
                       p['name'] as String,
                       maxLines: 2,
                       overflow: TextOverflow.ellipsis,
@@ -168,27 +162,34 @@ class ProductCard extends StatelessWidget {
                         ),
                       ),
                     const Spacer(),
-                    Text(
-                      offers > 1 ? 'À partir de' : 'Prix',
-                      style: const TextStyle(
-                        color: AppColors.textHint,
-                        fontSize: 10.5,
-                        fontWeight: FontWeight.w600,
+                    Text.rich(
+                      TextSpan(
+                        children: [
+                          if (offers > 1)
+                            const TextSpan(
+                              text: 'dès ',
+                              style: TextStyle(
+                                color: AppColors.textSecondary,
+                                fontSize: 12,
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
+                          TextSpan(text: formatF(p['price'] as num)),
+                        ],
                       ),
-                    ),
-                    Text(
-                      formatF(p['price'] as num),
                       style: const TextStyle(
                         fontFamily: AppTheme.titleFont,
                         fontWeight: FontWeight.w800,
                         fontSize: 17,
+                        color: AppColors.primaryDark,
                       ),
                     ),
                     if (showPharmacy)
                       Text(
                         offers > 1
                             ? '${p['best_pharmacy']} · $offers pharmacies'
-                            : (p['best_pharmacy'] ?? p['pharmacy'] ?? '') as String,
+                            : (p['best_pharmacy'] ?? p['pharmacy'] ?? '')
+                                  as String,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: const TextStyle(
@@ -279,7 +280,7 @@ class ProductGrid extends StatelessWidget {
           crossAxisCount: cols,
           crossAxisSpacing: 12,
           mainAxisSpacing: 12,
-          mainAxisExtent: (c.maxWidth / cols) / 1.55 + 196 * scale,
+          mainAxisExtent: (c.maxWidth / cols) / 2.0 + 160 * scale,
         ),
         itemBuilder: (context, i) => ProductCard(
           product: items[i],

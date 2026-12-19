@@ -29,7 +29,11 @@ abstract final class Layout {
 
 /// Contenu centré et limité en largeur (tablettes, téléphones en paysage).
 class PageBody extends StatelessWidget {
-  const PageBody({super.key, required this.child, this.maxWidth = Layout.content});
+  const PageBody({
+    super.key,
+    required this.child,
+    this.maxWidth = Layout.content,
+  });
 
   final Widget child;
   final double maxWidth;
@@ -66,7 +70,9 @@ class PageList extends StatelessWidget {
     final g = Layout.gutter(context);
     return LayoutBuilder(
       builder: (context, c) {
-        final side = c.maxWidth > maxWidth + 2 * g ? (c.maxWidth - maxWidth) / 2 : g;
+        final side = c.maxWidth > maxWidth + 2 * g
+            ? (c.maxWidth - maxWidth) / 2
+            : g;
         return ListView(
           controller: controller,
           physics: const AlwaysScrollableScrollPhysics(),
@@ -246,28 +252,28 @@ class AppPage extends StatelessWidget {
                       ],
                     ),
                     if (title != null) ...[
-                    const SizedBox(height: 14),
-                    Text(
-                      title!,
-                      style: const TextStyle(
-                        fontFamily: AppTheme.titleFont,
-                        fontSize: 26,
-                        height: 1.15,
-                        fontWeight: FontWeight.w800,
-                        color: AppColors.textPrimary,
-                      ),
-                    ),
-                    if (subtitle != null && subtitle!.isNotEmpty) ...[
-                      const SizedBox(height: 4),
+                      const SizedBox(height: 14),
                       Text(
-                        subtitle!,
+                        title!,
                         style: const TextStyle(
-                          color: AppColors.textSecondary,
-                          fontSize: 14.5,
-                          height: 1.4,
+                          fontFamily: AppTheme.titleFont,
+                          fontSize: 26,
+                          height: 1.15,
+                          fontWeight: FontWeight.w800,
+                          color: AppColors.textPrimary,
                         ),
                       ),
-                    ],
+                      if (subtitle != null && subtitle!.isNotEmpty) ...[
+                        const SizedBox(height: 4),
+                        Text(
+                          subtitle!,
+                          style: const TextStyle(
+                            color: AppColors.textSecondary,
+                            fontSize: 14.5,
+                            height: 1.4,
+                          ),
+                        ),
+                      ],
                     ],
                   ],
                 ),
@@ -310,7 +316,9 @@ class HeroCard extends StatelessWidget {
       ),
       boxShadow: [
         BoxShadow(
-          color: (dark ? AppColors.ink : AppColors.primary).withValues(alpha: 0.25),
+          color: (dark ? AppColors.ink : AppColors.primary).withValues(
+            alpha: 0.25,
+          ),
           blurRadius: 24,
           offset: const Offset(0, 10),
         ),
@@ -355,17 +363,23 @@ class _Glow extends StatelessWidget {
 }
 
 /// Rangée de filtres en pastilles (défile horizontalement si besoin).
+/// Filtres en pastilles, aux couleurs APHYA : la pastille choisie est bleue,
+/// les autres blanches. Icône et compteur facultatifs.
 class FilterPills<T> extends StatelessWidget {
   const FilterPills({
     super.key,
     required this.options,
     required this.value,
     required this.onChanged,
+    this.icons = const {},
+    this.counts = const {},
   });
 
   final List<(T, String)> options;
   final T value;
   final ValueChanged<T> onChanged;
+  final Map<T, IconData> icons;
+  final Map<T, int> counts;
 
   @override
   Widget build(BuildContext context) => SingleChildScrollView(
@@ -373,13 +387,15 @@ class FilterPills<T> extends StatelessWidget {
     clipBehavior: Clip.none,
     child: Row(
       children: [
-        for (final (v, label) in options) ...[
+        for (final (i, (v, label)) in options.indexed) ...[
+          if (i > 0) const SizedBox(width: 8),
           _Pill(
             label: label,
+            icon: icons[v],
+            count: counts[v],
             selected: v == value,
             onTap: () => onChanged(v),
           ),
-          const SizedBox(width: 8),
         ],
       ],
     ),
@@ -387,41 +403,109 @@ class FilterPills<T> extends StatelessWidget {
 }
 
 class _Pill extends StatelessWidget {
-  const _Pill({required this.label, required this.selected, required this.onTap});
+  const _Pill({
+    required this.label,
+    required this.selected,
+    required this.onTap,
+    this.icon,
+    this.count,
+  });
 
   final String label;
   final bool selected;
   final VoidCallback onTap;
+  final IconData? icon;
+  final int? count;
 
   @override
-  Widget build(BuildContext context) => Semantics(
-    selected: selected,
-    button: true,
-    child: Material(
-      color: selected ? AppColors.textPrimary : AppColors.surface,
-      shape: StadiumBorder(
-        side: BorderSide(
-          color: selected ? AppColors.textPrimary : AppColors.border,
+  Widget build(BuildContext context) {
+    final fg = selected ? Colors.white : AppColors.textBody;
+    return Semantics(
+      selected: selected,
+      button: true,
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 180),
+        curve: Curves.easeOut,
+        decoration: BoxDecoration(
+          color: selected ? AppColors.primary : AppColors.surface,
+          borderRadius: BorderRadius.circular(999),
+          border: Border.all(
+            color: selected ? AppColors.primary : AppColors.border,
+          ),
+          boxShadow: selected
+              ? [
+                  BoxShadow(
+                    color: AppColors.primary.withValues(alpha: 0.28),
+                    blurRadius: 12,
+                    offset: const Offset(0, 4),
+                  ),
+                ]
+              : null,
         ),
-      ),
-      child: InkWell(
-        customBorder: const StadiumBorder(),
-        onTap: onTap,
-        child: AnimatedPadding(
-          duration: const Duration(milliseconds: 150),
-          padding: const EdgeInsets.symmetric(horizontal: 15, vertical: 9),
-          child: Text(
-            label,
-            style: TextStyle(
-              fontSize: 13.5,
-              fontWeight: FontWeight.w700,
-              color: selected ? Colors.white : AppColors.textBody,
+        child: Material(
+          type: MaterialType.transparency,
+          child: InkWell(
+            customBorder: const StadiumBorder(),
+            onTap: onTap,
+            child: Padding(
+              padding: EdgeInsets.fromLTRB(
+                icon == null ? 16 : 12,
+                9,
+                count == null ? 16 : 8,
+                9,
+              ),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  if (icon != null) ...[
+                    Icon(
+                      icon,
+                      size: 17,
+                      color: selected ? Colors.white : AppColors.primary,
+                    ),
+                    const SizedBox(width: 6),
+                  ],
+                  Text(
+                    label,
+                    style: TextStyle(
+                      fontSize: 13.5,
+                      fontWeight: FontWeight.w700,
+                      color: fg,
+                    ),
+                  ),
+                  if (count != null) ...[
+                    const SizedBox(width: 6),
+                    Container(
+                      constraints: const BoxConstraints(minWidth: 22),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 6,
+                        vertical: 2,
+                      ),
+                      decoration: BoxDecoration(
+                        color: selected
+                            ? Colors.white.withValues(alpha: 0.22)
+                            : AppColors.primarySoft,
+                        borderRadius: BorderRadius.circular(999),
+                      ),
+                      child: Text(
+                        '$count',
+                        textAlign: TextAlign.center,
+                        style: TextStyle(
+                          fontSize: 12,
+                          fontWeight: FontWeight.w800,
+                          color: selected ? Colors.white : AppColors.primary,
+                        ),
+                      ),
+                    ),
+                  ],
+                ],
+              ),
             ),
           ),
         ),
       ),
-    ),
-  );
+    );
+  }
 }
 
 /// Code foncé en police à chasse fixe (numéro de retrait, code d'ordonnance).
@@ -433,7 +517,10 @@ class CodeChip extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Container(
-    padding: EdgeInsets.symmetric(horizontal: large ? 16 : 10, vertical: large ? 10 : 6),
+    padding: EdgeInsets.symmetric(
+      horizontal: large ? 16 : 10,
+      vertical: large ? 10 : 6,
+    ),
     decoration: BoxDecoration(
       color: AppColors.textPrimary,
       borderRadius: BorderRadius.circular(large ? 14 : 10),

@@ -30,7 +30,8 @@ class _CycleViewState extends State<CycleView> {
     _month = DateTime(now.year, now.month);
   }
 
-  String get _monthKey => '${_month.year}-${_month.month.toString().padLeft(2, '0')}';
+  String get _monthKey =>
+      '${_month.year}-${_month.month.toString().padLeft(2, '0')}';
 
   void _shift(int delta) {
     setState(() => _month = DateTime(_month.year, _month.month + delta));
@@ -49,9 +50,11 @@ class _CycleViewState extends State<CycleView> {
   }
 
   Future<void> _openDay(String iso, Map<String, dynamic> labels) async {
-    final saved = await Navigator.of(context).push<bool>(MaterialPageRoute(
-      builder: (_) => CycleDayView(date: iso, labels: labels),
-    ));
+    final saved = await Navigator.of(context).push<bool>(
+      MaterialPageRoute(
+        builder: (_) => CycleDayView(date: iso, labels: labels),
+      ),
+    );
     if (saved == true) _loader.currentState?.reload();
   }
 
@@ -66,14 +69,17 @@ class _CycleViewState extends State<CycleView> {
             tooltip: 'Réglages',
             icon: const Icon(Icons.tune),
             onPressed: () async {
-              final ok = await Navigator.of(context).push<bool>(MaterialPageRoute(
-                builder: (_) => ServerFormView(
-                  title: 'Réglages du cycle',
-                  intro: 'Ces valeurs servent tant que vous avez noté moins de deux cycles.',
-                  load: () => api.get('patient/cycle/settings/'),
-                  save: (v, _) => api.post('patient/cycle/settings/', v),
+              final ok = await Navigator.of(context).push<bool>(
+                MaterialPageRoute(
+                  builder: (_) => ServerFormView(
+                    title: 'Réglages du cycle',
+                    intro:
+                        'Ces valeurs servent tant que vous avez noté moins de deux cycles.',
+                    load: () => api.get('patient/cycle/settings/'),
+                    save: (v, _) => api.post('patient/cycle/settings/', v),
+                  ),
                 ),
-              ));
+              );
               if (ok == true) _loader.currentState?.reload();
             },
           ),
@@ -98,11 +104,15 @@ class _CycleViewState extends State<CycleView> {
                   Expanded(
                     child: FilledButton(
                       style: FilledButton.styleFrom(
-                        backgroundColor: inPeriod ? AppColors.navy : _periodColor,
+                        backgroundColor: inPeriod
+                            ? AppColors.navy
+                            : _periodColor,
                         padding: const EdgeInsets.symmetric(horizontal: 8),
                       ),
                       onPressed: () => _period(inPeriod ? 'end' : 'start'),
-                      child: Text(inPeriod ? 'Fin des règles' : 'Début des règles'),
+                      child: Text(
+                        inPeriod ? 'Fin des règles' : 'Début des règles',
+                      ),
                     ),
                   ),
                   const SizedBox(width: 10),
@@ -120,15 +130,24 @@ class _CycleViewState extends State<CycleView> {
               const SizedBox(height: 18),
               Row(
                 children: [
-                  IconButton(onPressed: () => _shift(-1), icon: const Icon(Icons.chevron_left)),
+                  IconButton(
+                    onPressed: () => _shift(-1),
+                    icon: const Icon(Icons.chevron_left),
+                  ),
                   Expanded(
                     child: Text(
                       _monthLabel(_month),
                       textAlign: TextAlign.center,
-                      style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 16),
+                      style: const TextStyle(
+                        fontWeight: FontWeight.w800,
+                        fontSize: 16,
+                      ),
                     ),
                   ),
-                  IconButton(onPressed: () => _shift(1), icon: const Icon(Icons.chevron_right)),
+                  IconButton(
+                    onPressed: () => _shift(1),
+                    icon: const Icon(Icons.chevron_right),
+                  ),
                 ],
               ),
               _MonthGrid(
@@ -141,8 +160,16 @@ class _CycleViewState extends State<CycleView> {
                 runSpacing: 6,
                 children: [
                   _Legend(color: _periodColor, label: 'Règles'),
-                  _Legend(color: _periodColor, label: 'Règles prévues', outline: true),
-                  _Legend(color: _fertileColor, label: 'Fenêtre fertile', outline: true),
+                  _Legend(
+                    color: _periodColor,
+                    label: 'Règles prévues',
+                    outline: true,
+                  ),
+                  _Legend(
+                    color: _fertileColor,
+                    label: 'Fenêtre fertile',
+                    outline: true,
+                  ),
                   _Legend(color: _fertileColor, label: 'Ovulation'),
                 ],
               ),
@@ -151,7 +178,8 @@ class _CycleViewState extends State<CycleView> {
                 const EmptyState(
                   icon: Icons.water_drop_outlined,
                   title: 'Aucune règle notée',
-                  message: 'Notez le premier jour de vos règles : les prévisions se calculent à partir de là.',
+                  message:
+                      'Notez le premier jour de vos règles : les prévisions se calculent à partir de là.',
                 )
               else
                 AppCard(
@@ -167,20 +195,26 @@ class _CycleViewState extends State<CycleView> {
                                 : 'Du ${p['start']} au ${p['end']}',
                             style: const TextStyle(fontWeight: FontWeight.w700),
                           ),
-                          subtitle: Text([
-                            p['flow'] as String,
-                            if (p['length'] != null) '${p['length']} jours',
-                          ].join(' · ')),
+                          subtitle: Text(
+                            [
+                              p['flow'] as String,
+                              if (p['length'] != null) '${p['length']} jours',
+                            ].join(' · '),
+                          ),
                           trailing: IconButton(
                             tooltip: 'Supprimer',
                             icon: const Icon(Icons.delete_outline),
                             onPressed: () async {
                               try {
-                                final res = await api.post('patient/cycle/period/${p['id']}/delete/');
-                                if (context.mounted) showMessage(context, res['detail'] as String);
+                                final res = await api.post(
+                                  'patient/cycle/period/${p['id']}/delete/',
+                                );
+                                if (context.mounted)
+                                  showMessage(context, res['detail'] as String);
                                 reload();
                               } on ApiException catch (e) {
-                                if (context.mounted) showMessage(context, e.message);
+                                if (context.mounted)
+                                  showMessage(context, e.message);
                               }
                             },
                           ),
@@ -193,7 +227,11 @@ class _CycleViewState extends State<CycleView> {
               const Text(
                 "Ces prévisions sont des estimations. Elles ne remplacent pas une contraception "
                 "ni l'avis d'un médecin.",
-                style: TextStyle(color: AppColors.textSecondary, fontSize: 12.5, height: 1.45),
+                style: TextStyle(
+                  color: AppColors.textSecondary,
+                  fontSize: 12.5,
+                  height: 1.45,
+                ),
               ),
             ],
           );
@@ -204,8 +242,18 @@ class _CycleViewState extends State<CycleView> {
 }
 
 const _months = [
-  'janvier', 'février', 'mars', 'avril', 'mai', 'juin',
-  'juillet', 'août', 'septembre', 'octobre', 'novembre', 'décembre',
+  'janvier',
+  'février',
+  'mars',
+  'avril',
+  'mai',
+  'juin',
+  'juillet',
+  'août',
+  'septembre',
+  'octobre',
+  'novembre',
+  'décembre',
 ];
 
 String _monthLabel(DateTime m) {
@@ -237,18 +285,30 @@ class _StatusCard extends StatelessWidget {
         children: [
           Text(
             'Jour ${d['day']} du cycle',
-            style: const TextStyle(fontFamily: AppTheme.titleFont, fontSize: 24, fontWeight: FontWeight.w700),
+            style: const TextStyle(
+              fontFamily: AppTheme.titleFont,
+              fontSize: 24,
+              fontWeight: FontWeight.w700,
+            ),
           ),
           const SizedBox(height: 4),
-          StatusDot(d['phase_label'] as String,
-              color: d['in_period'] == true ? _periodColor : _fertileColor),
+          StatusDot(
+            d['phase_label'] as String,
+            color: d['in_period'] == true ? _periodColor : _fertileColor,
+          ),
           const SizedBox(height: 12),
-          _Row('Prochaines règles', late
-              ? 'En retard de ${d['late_days']} jour(s)'
-              : '${d['next_start']} (dans ${d['days_to_next']} j)'),
+          _Row(
+            'Prochaines règles',
+            late
+                ? 'En retard de ${d['late_days']} jour(s)'
+                : '${d['next_start']} (dans ${d['days_to_next']} j)',
+          ),
           _Row('Fenêtre fertile', d['fertile'] as String),
           _Row('Ovulation estimée', d['ovulation'] as String),
-          _Row('Cycle moyen', '${avg['cycle']} jours · règles ${avg['period']} jours'),
+          _Row(
+            'Cycle moyen',
+            '${avg['cycle']} jours · règles ${avg['period']} jours',
+          ),
         ],
       ),
     );
@@ -269,16 +329,28 @@ class _Row extends StatelessWidget {
       children: [
         SizedBox(
           width: 130,
-          child: Text(label, style: const TextStyle(color: AppColors.textSecondary)),
+          child: Text(
+            label,
+            style: const TextStyle(color: AppColors.textSecondary),
+          ),
         ),
-        Expanded(child: Text(value, style: const TextStyle(fontWeight: FontWeight.w700))),
+        Expanded(
+          child: Text(
+            value,
+            style: const TextStyle(fontWeight: FontWeight.w700),
+          ),
+        ),
       ],
     ),
   );
 }
 
 class _Legend extends StatelessWidget {
-  const _Legend({required this.color, required this.label, this.outline = false});
+  const _Legend({
+    required this.color,
+    required this.label,
+    this.outline = false,
+  });
 
   final Color color;
   final String label;
@@ -298,7 +370,10 @@ class _Legend extends StatelessWidget {
         ),
       ),
       const SizedBox(width: 6),
-      Text(label, style: const TextStyle(fontSize: 12.5, color: AppColors.textSecondary)),
+      Text(
+        label,
+        style: const TextStyle(fontSize: 12.5, color: AppColors.textSecondary),
+      ),
     ],
   );
 }
@@ -321,7 +396,13 @@ class _MonthGrid extends StatelessWidget {
               for (final h in heads)
                 Expanded(
                   child: Center(
-                    child: Text(h, style: const TextStyle(color: AppColors.textHint, fontWeight: FontWeight.w700)),
+                    child: Text(
+                      h,
+                      style: const TextStyle(
+                        color: AppColors.textHint,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
                   ),
                 ),
             ],
@@ -331,7 +412,12 @@ class _MonthGrid extends StatelessWidget {
             Row(
               children: [
                 for (final day in week.cast<Map<String, dynamic>>())
-                  Expanded(child: _DayCell(day: day, onTap: () => onDay(day['date'] as String))),
+                  Expanded(
+                    child: _DayCell(
+                      day: day,
+                      onTap: () => onDay(day['date'] as String),
+                    ),
+                  ),
               ],
             ),
         ],
@@ -390,7 +476,9 @@ class _DayCell extends StatelessWidget {
                   '${day['day']}',
                   style: TextStyle(
                     color: text,
-                    fontWeight: day['today'] == true ? FontWeight.w800 : FontWeight.w600,
+                    fontWeight: day['today'] == true
+                        ? FontWeight.w800
+                        : FontWeight.w600,
                   ),
                 ),
                 if (day['note'] == true)
@@ -398,7 +486,9 @@ class _DayCell extends StatelessWidget {
                     width: 4,
                     height: 4,
                     decoration: BoxDecoration(
-                      color: fill != null ? Colors.white : AppColors.textSecondary,
+                      color: fill != null
+                          ? Colors.white
+                          : AppColors.textSecondary,
                       shape: BoxShape.circle,
                     ),
                   ),
@@ -444,7 +534,9 @@ class _CycleDayViewState extends State<CycleDayView> {
 
   Future<void> _load() async {
     try {
-      final d = await SessionScope.read(context).api.get('patient/cycle/day/${widget.date}/');
+      final d = await SessionScope.read(
+        context,
+      ).api.get('patient/cycle/day/${widget.date}/');
       setState(() {
         _log = d;
         _log!['symptoms'] = List<String>.from(d['symptoms'] as List);
@@ -459,11 +551,10 @@ class _CycleDayViewState extends State<CycleDayView> {
   Future<void> _save() async {
     setState(() => _busy = true);
     try {
-      final res = await SessionScope.read(context).api.post('patient/cycle/day/${widget.date}/', {
-        ..._log!,
-        'temperature': _temp.text,
-        'note': _note.text,
-      });
+      final res = await SessionScope.read(context).api.post(
+        'patient/cycle/day/${widget.date}/',
+        {..._log!, 'temperature': _temp.text, 'note': _note.text},
+      );
       if (!mounted) return;
       showMessage(context, res['detail'] as String);
       Navigator.of(context).pop(true);
@@ -474,28 +565,30 @@ class _CycleDayViewState extends State<CycleDayView> {
     }
   }
 
-  List<(String, String)> _opts(String key) => listOf(widget.labels[key])
-      .map((o) => (o['value'] as String, o['label'] as String))
-      .toList();
+  List<(String, String)> _opts(String key) => listOf(
+    widget.labels[key],
+  ).map((o) => (o['value'] as String, o['label'] as String)).toList();
 
-  Widget _single(String title, String key, List<(String, String)> options) => Column(
-    crossAxisAlignment: CrossAxisAlignment.start,
-    children: [
-      SectionTitle(title),
-      Wrap(
-        spacing: 8,
-        runSpacing: 8,
+  Widget _single(String title, String key, List<(String, String)> options) =>
+      Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          for (final (value, label) in options)
-            ChoiceChip(
-              label: Text(label),
-              selected: _log![key] == value,
-              onSelected: (on) => setState(() => _log![key] = on ? value : ''),
-            ),
+          SectionTitle(title),
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: [
+              for (final (value, label) in options)
+                ChoiceChip(
+                  label: Text(label),
+                  selected: _log![key] == value,
+                  onSelected: (on) =>
+                      setState(() => _log![key] = on ? value : ''),
+                ),
+            ],
+          ),
         ],
-      ),
-    ],
-  );
+      );
 
   @override
   Widget build(BuildContext context) {
@@ -507,7 +600,10 @@ class _CycleDayViewState extends State<CycleDayView> {
           : ListView(
               padding: const EdgeInsets.fromLTRB(16, 4, 16, 32),
               children: [
-                if (_error != null) ...[const SizedBox(height: 12), ErrorBox(_error!)],
+                if (_error != null) ...[
+                  const SizedBox(height: 12),
+                  ErrorBox(_error!),
+                ],
                 _single('Flux', 'flow', _opts('flows')),
                 const SectionTitle('Symptômes'),
                 Wrap(
@@ -527,7 +623,10 @@ class _CycleDayViewState extends State<CycleDayView> {
                 ),
                 _single('Humeur', 'mood', _opts('moods')),
                 _single('Pertes', 'discharge', _opts('discharges')),
-                _single('Rapport', 'sex', const [('protected', 'Protégé'), ('unprotected', 'Non protégé')]),
+                _single('Rapport', 'sex', const [
+                  ('protected', 'Protégé'),
+                  ('unprotected', 'Non protégé'),
+                ]),
                 const SizedBox(height: 10),
                 SwitchListTile(
                   contentPadding: EdgeInsets.zero,
@@ -537,8 +636,13 @@ class _CycleDayViewState extends State<CycleDayView> {
                 ),
                 TextField(
                   controller: _temp,
-                  keyboardType: const TextInputType.numberWithOptions(decimal: true),
-                  decoration: const InputDecoration(labelText: 'Température (°C)', hintText: '36,6'),
+                  keyboardType: const TextInputType.numberWithOptions(
+                    decimal: true,
+                  ),
+                  decoration: const InputDecoration(
+                    labelText: 'Température (°C)',
+                    hintText: '36,6',
+                  ),
                 ),
                 const SizedBox(height: 12),
                 TextField(

@@ -42,7 +42,10 @@ class DynamicForm extends StatefulWidget {
   });
 
   final List<FieldSpec> fields;
-  final Future<void> Function(Map<String, dynamic> values, List<UploadFile> files)
+  final Future<void> Function(
+    Map<String, dynamic> values,
+    List<UploadFile> files,
+  )
   onSubmit;
   final String submitLabel;
 
@@ -217,7 +220,8 @@ class DynamicFormState extends State<DynamicForm> {
         final v = _values[f.name] as String?;
         String shown = v ?? '';
         if (f.kind == 'date' && v != null && v.length >= 10) {
-          shown = '${v.substring(8, 10)}/${v.substring(5, 7)}/${v.substring(0, 4)}';
+          shown =
+              '${v.substring(8, 10)}/${v.substring(5, 7)}/${v.substring(0, 4)}';
         }
         return Column(
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -386,7 +390,10 @@ class _ServerFormViewState extends State<ServerFormView> {
       .map(FieldSpec.fromJson)
       .toList();
 
-  Future<void> _save(Map<String, dynamic> values, List<UploadFile> files) async {
+  Future<void> _save(
+    Map<String, dynamic> values,
+    List<UploadFile> files,
+  ) async {
     try {
       final res = await widget.save(values, files);
       if (!mounted) return;

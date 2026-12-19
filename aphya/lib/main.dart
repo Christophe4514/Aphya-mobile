@@ -27,6 +27,7 @@ class AphyaApp extends StatelessWidget {
     void follow() {
       if (!session.isRestoring) this.cart.bindOwner(session.user?.id);
     }
+
     session.addListener(follow);
     follow();
   }

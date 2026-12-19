@@ -26,9 +26,8 @@ class LoginStep {
   final String message;
   final String email;
 
-  String get title => kind == 'two_factor'
-      ? 'Code de connexion'
-      : 'Vérifiez votre e-mail';
+  String get title =>
+      kind == 'two_factor' ? 'Code de connexion' : 'Vérifiez votre e-mail';
 }
 
 /// Utilisateur connecté, partagé par toute l'application.
@@ -78,18 +77,12 @@ class Session extends ChangeNotifier {
     return _handle(data);
   }
 
-  Future<LoginStep?> verifyCode(LoginStep step, String code) async =>
-      _handle(
-        await api.post('login/code/', {
-          'challenge': step.challenge,
-          'code': code,
-        }),
-      );
+  Future<LoginStep?> verifyCode(LoginStep step, String code) async => _handle(
+    await api.post('login/code/', {'challenge': step.challenge, 'code': code}),
+  );
 
   Future<String> resendCode(LoginStep step) async {
-    final data = await api.post('login/resend/', {
-      'challenge': step.challenge,
-    });
+    final data = await api.post('login/resend/', {'challenge': step.challenge});
     return (data['detail'] ?? 'Code renvoyé.') as String;
   }
 

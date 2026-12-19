@@ -49,7 +49,10 @@ class _PaymentFormState extends State<PaymentForm> {
       await widget.onSubmit({
         'payment_method': _method,
         if (_method == 'cash') 'amount_received': _received.text,
-        if (_method == 'mobile_money') ...{'payment_operator': _operator, 'payment_phone': _phone.text},
+        if (_method == 'mobile_money') ...{
+          'payment_operator': _operator,
+          'payment_phone': _phone.text,
+        },
         if (_method != 'cash') 'payment_reference': _reference.text,
         'paper_checked': _paper,
       });
@@ -62,11 +65,17 @@ class _PaymentFormState extends State<PaymentForm> {
   Widget build(BuildContext context) {
     final methods = listOf(widget.options['methods']);
     final operators = listOf(widget.options['operators']);
-    final hint = methods.firstWhere((m) => m['value'] == _method, orElse: () => const {})['hint'];
+    final hint = methods.firstWhere(
+      (m) => m['value'] == _method,
+      orElse: () => const {},
+    )['hint'];
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Text('À encaisser : ${widget.total}', style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 17)),
+        Text(
+          'À encaisser : ${widget.total}',
+          style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 17),
+        ),
         const SizedBox(height: 12),
         Wrap(
           spacing: 8,
@@ -75,20 +84,29 @@ class _PaymentFormState extends State<PaymentForm> {
               ChoiceChip(
                 label: Text(m['label'] as String),
                 selected: _method == m['value'],
-                onSelected: (_) => setState(() => _method = m['value'] as String),
+                onSelected: (_) =>
+                    setState(() => _method = m['value'] as String),
               ),
           ],
         ),
         if (hint is String && hint.isNotEmpty) ...[
           const SizedBox(height: 6),
-          Text(hint, style: const TextStyle(color: AppColors.textSecondary, fontSize: 12.5)),
+          Text(
+            hint,
+            style: const TextStyle(
+              color: AppColors.textSecondary,
+              fontSize: 12.5,
+            ),
+          ),
         ],
         const SizedBox(height: 12),
         if (_method == 'cash')
           TextField(
             controller: _received,
             keyboardType: TextInputType.number,
-            decoration: const InputDecoration(labelText: 'Montant reçu (facultatif)'),
+            decoration: const InputDecoration(
+              labelText: 'Montant reçu (facultatif)',
+            ),
           ),
         if (_method == 'mobile_money') ...[
           DropdownButtonFormField<String>(
@@ -96,7 +114,10 @@ class _PaymentFormState extends State<PaymentForm> {
             decoration: const InputDecoration(labelText: 'Opérateur'),
             items: [
               for (final o in operators)
-                DropdownMenuItem(value: o['value'] as String, child: Text(o['label'] as String)),
+                DropdownMenuItem(
+                  value: o['value'] as String,
+                  child: Text(o['label'] as String),
+                ),
             ],
             onChanged: (v) => setState(() => _operator = v ?? ''),
           ),
@@ -104,7 +125,10 @@ class _PaymentFormState extends State<PaymentForm> {
           TextField(
             controller: _phone,
             keyboardType: TextInputType.phone,
-            decoration: const InputDecoration(labelText: 'Numéro du payeur', hintText: '0812345678'),
+            decoration: const InputDecoration(
+              labelText: 'Numéro du payeur',
+              hintText: '0812345678',
+            ),
           ),
           const SizedBox(height: 10),
         ],
@@ -113,7 +137,9 @@ class _PaymentFormState extends State<PaymentForm> {
             controller: _reference,
             textCapitalization: TextCapitalization.characters,
             decoration: InputDecoration(
-              labelText: _method == 'card' ? "Numéro d'autorisation du terminal" : 'Référence de la transaction (SMS)',
+              labelText: _method == 'card'
+                  ? "Numéro d'autorisation du terminal"
+                  : 'Référence de la transaction (SMS)',
             ),
           ),
         if (widget.paperNeeded)
@@ -124,7 +150,10 @@ class _PaymentFormState extends State<PaymentForm> {
             title: const Text("J'ai vérifié l'ordonnance papier du patient"),
           ),
         const SizedBox(height: 14),
-        FilledButton(onPressed: _busy ? null : _submit, child: Text(_busy ? 'Enregistrement…' : widget.submitLabel)),
+        FilledButton(
+          onPressed: _busy ? null : _submit,
+          child: Text(_busy ? 'Enregistrement…' : widget.submitLabel),
+        ),
       ],
     );
   }
@@ -143,16 +172,28 @@ class ReceiptCard extends StatelessWidget {
     child: Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text('Vente #${sale['id']} · ${sale['date']}', style: const TextStyle(fontWeight: FontWeight.w800)),
+        Text(
+          'Vente #${sale['id']} · ${sale['date']}',
+          style: const TextStyle(fontWeight: FontWeight.w800),
+        ),
         const SizedBox(height: 6),
         for (final i in listOf(sale['items']))
           Text('${i['quantity']} × ${i['name']} — ${i['price']}'),
         const Divider(),
-        Text('Total ${sale['total']} · ${sale['payment']}', style: const TextStyle(fontWeight: FontWeight.w800)),
-        if ((sale['reference'] as String).isNotEmpty) Text('Référence ${sale['reference']}'),
+        Text(
+          'Total ${sale['total']} · ${sale['payment']}',
+          style: const TextStyle(fontWeight: FontWeight.w800),
+        ),
+        if ((sale['reference'] as String).isNotEmpty)
+          Text('Référence ${sale['reference']}'),
         if (sale['change'] != null)
-          Text('Monnaie à rendre : ${sale['change']}',
-              style: const TextStyle(fontWeight: FontWeight.w800, color: AppColors.success)),
+          Text(
+            'Monnaie à rendre : ${sale['change']}',
+            style: const TextStyle(
+              fontWeight: FontWeight.w800,
+              color: AppColors.success,
+            ),
+          ),
       ],
     ),
   );

@@ -5,14 +5,17 @@ import '../../api/api_config.dart';
 import '../../api/session.dart';
 import '../../components/menu_list.dart';
 import '../../components/page.dart';
-import '../../components/ui.dart';
+import '../../models/app_user.dart';
 import '../../utils/app_colors.dart';
 import '../../utils/app_theme.dart';
+import '../core/dossier_view.dart';
 import '../find/find_view.dart';
+import '../main_shell.dart';
 import '../messages/messages_view.dart';
+import '../prescriptions/prescriptions_view.dart';
 import '../profile/notifications_view.dart';
 
-/// Onglet « Moi » : identité, raccourcis, compte et déconnexion.
+/// Onglet « Moi » : carte d'identité, raccourcis, compte et déconnexion.
 class MeView extends StatelessWidget {
   const MeView({super.key});
 
@@ -26,55 +29,72 @@ class MeView extends StatelessWidget {
     return PageList(
       top: 0,
       children: [
-        AppCard(
-          child: Row(
-            children: [
-              InitialsAvatar(user.initials, size: 58),
-              const SizedBox(width: 14),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      user.name,
-                      style: const TextStyle(
-                        fontFamily: AppTheme.titleFont,
-                        fontSize: 20,
-                        fontWeight: FontWeight.w800,
-                      ),
-                    ),
-                    Text(
-                      [user.role.label, if (user.phone.isNotEmpty) user.phone].join(' · '),
-                      style: const TextStyle(color: AppColors.textSecondary, fontSize: 13),
-                    ),
-                  ],
-                ),
+        _ProfileCard(user: user),
+        const SizedBox(height: 14),
+        Row(
+          children: [
+            Expanded(
+              child: _Quick(
+                icon: Icons.folder_shared_rounded,
+                label: 'Mon dossier',
+                onTap: () => push(const DossierView(standalone: true)),
               ),
-            ],
-          ),
-        ),
-        MenuGroup(
-          items: [
-            MenuItem(Icons.notifications_rounded, 'Notifications',
-                onTap: () => push(const NotificationsView())),
-            MenuItem(Icons.forum_rounded, 'Messages',
-                color: AppColors.success, onTap: () => push(const MessagesView())),
-            MenuItem(Icons.near_me_rounded, 'Aphya Find',
-                subtitle: 'Pharmacies proches',
-                onTap: () => push(const FindView(standalone: true))),
+            ),
+            const SizedBox(width: 10),
+            Expanded(
+              child: _Quick(
+                icon: Icons.description_rounded,
+                label: 'Ordonnances',
+                onTap: () => push(const PrescriptionsView()),
+              ),
+            ),
+            const SizedBox(width: 10),
+            Expanded(
+              child: _Quick(
+                icon: Icons.shopping_bag_rounded,
+                label: 'Commandes',
+                onTap: () => MainShell.requestTab(3),
+              ),
+            ),
           ],
         ),
         MenuGroup(
-          title: 'Compte',
+          title: 'Raccourcis',
+          items: [
+            MenuItem(
+              Icons.notifications_rounded,
+              'Notifications',
+              onTap: () => push(const NotificationsView()),
+            ),
+            MenuItem(
+              Icons.forum_rounded,
+              'Messages',
+              color: AppColors.success,
+              onTap: () => push(const MessagesView()),
+            ),
+            MenuItem(
+              Icons.near_me_rounded,
+              'Aphya Find',
+              subtitle: 'Pharmacies proches',
+              onTap: () => push(const FindView(standalone: true)),
+            ),
+          ],
+        ),
+        MenuGroup(
+          title: 'Mon compte',
           items: [
             if (user.email.isNotEmpty)
-              MenuItem(Icons.mail_outline_rounded, user.email, color: AppColors.textSecondary),
-            if (user.bloodType.isNotEmpty)
-              MenuItem(Icons.bloodtype_rounded, 'Groupe ${user.bloodType}', color: AppColors.danger),
+              MenuItem(
+                Icons.mail_outline_rounded,
+                'E-mail',
+                subtitle: user.email,
+                color: AppColors.textSecondary,
+                trailing: const SizedBox.shrink(),
+              ),
             MenuItem(
               Icons.manage_accounts_rounded,
               'Modifier mon profil',
-              subtitle: 'Sur le site',
+              subtitle: 'Sur le site APHYA',
               onTap: () => launchUrl(
                 Uri.parse('${ApiConfig.baseUrl}/profile/'),
                 mode: LaunchMode.externalApplication,
@@ -82,14 +102,195 @@ class MeView extends StatelessWidget {
             ),
           ],
         ),
-        const SizedBox(height: 18),
-        MenuGroup(
-          items: [
-            MenuItem(Icons.logout_rounded, 'Se déconnecter',
-                color: AppColors.danger, onTap: session.logout, trailing: const SizedBox.shrink()),
-          ],
+        const SizedBox(height: 22),
+        OutlinedButton.icon(
+          onPressed: session.logout,
+          style: OutlinedButton.styleFrom(
+            foregroundColor: AppColors.danger,
+            side: const BorderSide(color: Color(0xFFFECACA)),
+            backgroundColor: AppColors.surface,
+            minimumSize: const Size.fromHeight(52),
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(16),
+            ),
+          ),
+          icon: const Icon(Icons.logout_rounded, size: 20),
+          label: const Text(
+            'Se déconnecter',
+            style: TextStyle(fontWeight: FontWeight.w800),
+          ),
+        ),
+        const SizedBox(height: 16),
+        const Center(
+          child: Text(
+            'APHYA · Sauver du temps, sauver des vies',
+            style: TextStyle(color: AppColors.textHint, fontSize: 12),
+          ),
         ),
       ],
     );
   }
+}
+
+/// Carte d'identité bleue : photo ou initiales, nom, rôle, téléphone, groupe.
+class _ProfileCard extends StatelessWidget {
+  const _ProfileCard({required this.user});
+
+  final AppUser user;
+
+  String? get _photoUrl {
+    final p = user.photo.trim();
+    if (p.isEmpty) return null;
+    return p.startsWith('http')
+        ? p
+        : '${ApiConfig.baseUrl}${p.startsWith('/') ? '' : '/'}$p';
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final initials = Text(
+      user.initials,
+      style: const TextStyle(
+        color: Colors.white,
+        fontWeight: FontWeight.w800,
+        fontSize: 28,
+      ),
+    );
+    final photo = _photoUrl;
+    return HeroCard(
+      padding: const EdgeInsets.fromLTRB(20, 24, 20, 20),
+      child: Column(
+        children: [
+          Container(
+            width: 84,
+            height: 84,
+            alignment: Alignment.center,
+            clipBehavior: Clip.antiAlias,
+            decoration: BoxDecoration(
+              shape: BoxShape.circle,
+              color: Colors.white.withValues(alpha: 0.18),
+              border: Border.all(
+                color: Colors.white.withValues(alpha: 0.65),
+                width: 3,
+              ),
+            ),
+            child: photo == null
+                ? initials
+                : Image.network(
+                    photo,
+                    width: 84,
+                    height: 84,
+                    fit: BoxFit.cover,
+                    errorBuilder: (_, _, _) => initials,
+                  ),
+          ),
+          const SizedBox(height: 12),
+          Text(
+            user.name,
+            textAlign: TextAlign.center,
+            maxLines: 2,
+            overflow: TextOverflow.ellipsis,
+            style: const TextStyle(
+              fontFamily: AppTheme.titleFont,
+              color: Colors.white,
+              fontSize: 22,
+              fontWeight: FontWeight.w800,
+            ),
+          ),
+          const SizedBox(height: 10),
+          Wrap(
+            alignment: WrapAlignment.center,
+            spacing: 8,
+            runSpacing: 8,
+            children: [
+              _Chip(Icons.verified_user_rounded, user.role.label),
+              if (user.phone.isNotEmpty) _Chip(Icons.phone_rounded, user.phone),
+              if (user.bloodType.isNotEmpty)
+                _Chip(Icons.bloodtype_rounded, user.bloodType),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _Chip extends StatelessWidget {
+  const _Chip(this.icon, this.label);
+
+  final IconData icon;
+  final String label;
+
+  @override
+  Widget build(BuildContext context) => Container(
+    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+    decoration: BoxDecoration(
+      color: Colors.white.withValues(alpha: 0.16),
+      borderRadius: BorderRadius.circular(999),
+    ),
+    child: Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Icon(icon, size: 15, color: Colors.white),
+        const SizedBox(width: 5),
+        Text(
+          label,
+          style: const TextStyle(
+            color: Colors.white,
+            fontWeight: FontWeight.w700,
+            fontSize: 12.5,
+          ),
+        ),
+      ],
+    ),
+  );
+}
+
+class _Quick extends StatelessWidget {
+  const _Quick({required this.icon, required this.label, required this.onTap});
+
+  final IconData icon;
+  final String label;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) => Material(
+    color: AppColors.surface,
+    shape: RoundedRectangleBorder(
+      borderRadius: BorderRadius.circular(18),
+      side: const BorderSide(color: AppColors.border),
+    ),
+    child: InkWell(
+      customBorder: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(18),
+      ),
+      onTap: onTap,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(vertical: 14, horizontal: 6),
+        child: Column(
+          children: [
+            Container(
+              width: 42,
+              height: 42,
+              decoration: BoxDecoration(
+                color: AppColors.primarySoft,
+                borderRadius: BorderRadius.circular(13),
+              ),
+              child: Icon(icon, color: AppColors.primary, size: 22),
+            ),
+            const SizedBox(height: 8),
+            Text(
+              label,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: const TextStyle(
+                fontWeight: FontWeight.w700,
+                fontSize: 12.5,
+              ),
+            ),
+          ],
+        ),
+      ),
+    ),
+  );
 }
