@@ -1,11 +1,12 @@
 import 'package:flutter/material.dart';
 
-import '../../api/api_client.dart';
 import '../../api/session.dart';
 import '../../components/ui.dart';
 import '../../utils/app_colors.dart';
 import '../../utils/app_theme.dart';
-import 'orders_view.dart';
+import '../../api/cart.dart';
+import '../../components/page.dart';
+import '../pharma/catalog_widgets.dart';
 
 /// Un produit d'AphyaPharma : pharmacies qui le vendent, prix, et réservation.
 /// Le paiement se fait au retrait, enregistré par la pharmacie (comme sur le site).
@@ -18,16 +19,16 @@ class OffersView extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final api = SessionScope.of(context).api;
-    return Scaffold(
-      appBar: AppBar(title: Text(name)),
+    return AppPage(
+      backLabel: 'AphyaPharma',
       body: ApiLoader(
         load: () => api.get('patient/offers/$medicationId/'),
         builder: (context, data, reload) {
           final med = data['medication'] as Map<String, dynamic>;
           final offers = listOf(data['offers']);
           final alerts = (data['alerts'] as List).cast<String>();
-          return ListView(
-            padding: const EdgeInsets.fromLTRB(16, 12, 16, 32),
+          return PageList(
+            top: 4,
             children: [
               Text(
                 med['name'] as String,
@@ -63,7 +64,7 @@ class OffersView extends StatelessWidget {
                   ),
                 ),
               ],
-              const SectionTitle('Où le trouver'),
+              const SectionTitle('Comparer les pharmacies'),
               if (offers.isEmpty)
                 const EmptyState(
                   icon: Icons.storefront_outlined,
@@ -71,15 +72,15 @@ class OffersView extends StatelessWidget {
                 )
               else
                 for (final o in offers) ...[
-                  _OfferCard(offer: o, hasAlert: alerts.isNotEmpty),
+                  _OfferCard(
+                    offer: o,
+                    hasAlert: alerts.isNotEmpty,
+                    medName: med['name'] as String,
+                    molecule: (med['molecule'] ?? '') as String,
+                    rx: med['requires_prescription'] == true,
+                  ),
                   const SizedBox(height: 10),
                 ],
-              const SizedBox(height: 6),
-              const Text(
-                'Réservez, puis payez au retrait : espèces, Mobile Money ou carte. '
-                'Les médicaments sont mis de côté pour vous.',
-                style: TextStyle(color: AppColors.textSecondary, fontSize: 13, height: 1.45),
-              ),
             ],
           );
         },
@@ -89,57 +90,41 @@ class OffersView extends StatelessWidget {
 }
 
 class _OfferCard extends StatelessWidget {
-  const _OfferCard({required this.offer, required this.hasAlert});
+  const _OfferCard({
+    required this.offer,
+    required this.hasAlert,
+    required this.medName,
+    required this.molecule,
+    required this.rx,
+  });
 
   final Map<String, dynamic> offer;
   final bool hasAlert;
 
+  final String medName;
+  final String molecule;
+  final bool rx;
+
   Future<void> _reserve(BuildContext context) async {
-    final available = offer['available'] as int;
+    final ph = offer['pharmacy'] as Map<String, dynamic>;
     final qty = await showModalBottomSheet<int>(
       context: context,
-      builder: (_) => _QuantitySheet(max: available, price: offer['price'] as num),
+      builder: (_) => _QuantitySheet(
+        max: (offer['available'] as int).clamp(1, Cart.maxPerItem),
+        price: offer['price'] as num,
+      ),
     );
     if (qty == null || !context.mounted) return;
-    var confirm = false;
-    if (hasAlert) {
-      confirm = await showDialog<bool>(
-            context: context,
-            builder: (c) => AlertDialog(
-              title: const Text('Alerte allergie'),
-              content: const Text(
-                "Ce médicament peut être dangereux pour vous. Réservez seulement après l'avis "
-                "d'un médecin ou d'un pharmacien.",
-              ),
-              actions: [
-                TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('Annuler')),
-                FilledButton(
-                  style: FilledButton.styleFrom(backgroundColor: AppColors.danger),
-                  onPressed: () => Navigator.pop(c, true),
-                  child: const Text("J'ai eu l'avis d'un soignant"),
-                ),
-              ],
-            ),
-          ) ??
-          false;
-      if (!confirm || !context.mounted) return;
-    }
-    final api = SessionScope.read(context).api;
-    try {
-      final res = await api.post('patient/orders/', {
-        'stock_id': offer['stock_id'],
-        'quantity': qty,
-        'confirm_allergy': confirm,
-      });
-      if (!context.mounted) return;
-      showMessage(context, res['detail'] as String);
-      final order = res['order'] as Map<String, dynamic>;
-      Navigator.of(context).push(
-        MaterialPageRoute(builder: (_) => OrderDetailView(orderId: order['id'] as int)),
-      );
-    } on ApiException catch (e) {
-      if (context.mounted) showMessage(context, e.message);
-    }
+    addToCart(context, {
+      'stock_id': offer['stock_id'],
+      'name': medName,
+      'molecule': molecule,
+      'price': offer['price'],
+      'pharmacy_id': ph['id'],
+      'pharmacy': ph['name'],
+      'rx': rx,
+      'available': offer['available'],
+    }, quantity: qty);
   }
 
   @override
@@ -184,7 +169,11 @@ class _OfferCard extends StatelessWidget {
             ],
           ),
           const SizedBox(height: 10),
-          FilledButton(onPressed: () => _reserve(context), child: const Text('Réserver')),
+          FilledButton.icon(
+            onPressed: () => _reserve(context),
+            icon: const Icon(Icons.add_shopping_cart_rounded, size: 19),
+            label: const Text('Ajouter au panier'),
+          ),
         ],
       ),
     );
@@ -234,12 +223,12 @@ class _QuantitySheetState extends State<_QuantitySheet> {
               ],
             ),
             const SizedBox(height: 10),
-            Text('Total à payer au retrait : ${formatCdf(widget.price * _qty)}',
+            Text('Total : ${formatF(widget.price * _qty)}',
                 textAlign: TextAlign.center, style: const TextStyle(fontWeight: FontWeight.w700)),
             const SizedBox(height: 16),
             FilledButton(
               onPressed: () => Navigator.pop(context, _qty),
-              child: const Text('Confirmer la réservation'),
+              child: const Text('Ajouter au panier'),
             ),
           ],
         ),

@@ -1,6 +1,9 @@
 import 'package:flutter/material.dart';
 
+import 'package:url_launcher/url_launcher.dart';
+
 import '../../api/api_client.dart';
+import '../../api/api_config.dart';
 import '../../api/session.dart';
 import '../../components/auth_widgets.dart';
 import '../../utils/app_colors.dart';
@@ -20,18 +23,23 @@ class RegisterView extends StatefulWidget {
 class _RegisterViewState extends State<RegisterView> {
   static const _steps = [
     (
+      title: 'Votre profil',
+      subtitle: 'Vous êtes…',
+      fields: <String>[],
+    ),
+    (
       title: 'Qui êtes-vous ?',
-      subtitle: 'Ces informations ouvrent votre dossier Aphya Core.',
+      subtitle: 'Votre dossier Aphya Core.',
       fields: ['first_name', 'last_name', 'gender', 'date_of_birth'],
     ),
     (
       title: 'Vos coordonnées',
-      subtitle: 'Pour vous connecter et recevoir vos codes et rappels.',
+      subtitle: 'Pour vous connecter.',
       fields: ['phone', 'email', 'city'],
     ),
     (
       title: 'Votre mot de passe',
-      subtitle: 'Choisissez-le solide : il protège vos données de santé.',
+      subtitle: 'Il protège vos données.',
       fields: ['password1', 'password2'],
     ),
   ];
@@ -50,6 +58,10 @@ class _RegisterViewState extends State<RegisterView> {
       k: TextEditingController(),
   };
   int _step = 0;
+
+  /// Profil professionnel choisi (null : patient).
+  _Pro? _pro;
+  bool _proMode = false;
   bool _forward = true;
   String? _gender;
   DateTime? _birth;
@@ -104,8 +116,9 @@ class _RegisterViewState extends State<RegisterView> {
   bool _stepValid() {
     setState(() => _tried = true);
     final ok = _form.currentState!.validate();
-    if (_step == 0 && (_gender == null || _birth == null)) return false;
-    if (_step == 2 &&
+    if (_step == 0) return true;
+    if (_step == 1 && (_gender == null || _birth == null)) return false;
+    if (_step == 3 &&
         !(_passwordLong && _passwordNotDigits && _passwordsMatch)) {
       return false;
     }
@@ -119,6 +132,13 @@ class _RegisterViewState extends State<RegisterView> {
   });
 
   void _next() {
+    if (_step == 0 && _pro != null) {
+      launchUrl(
+        Uri.parse('${ApiConfig.baseUrl}${_pro!.path}'),
+        mode: LaunchMode.externalApplication,
+      );
+      return;
+    }
     if (!_stepValid()) return;
     FocusScope.of(context).unfocus();
     if (_step < _steps.length - 1) {
@@ -216,8 +236,9 @@ class _RegisterViewState extends State<RegisterView> {
               child: KeyedSubtree(
                 key: ValueKey(_step),
                 child: switch (_step) {
-                  0 => _identity(),
-                  1 => _contact(),
+                  0 => _profile(),
+                  1 => _identity(),
+                  2 => _contact(),
                   _ => _security(),
                 },
               ),
@@ -229,16 +250,18 @@ class _RegisterViewState extends State<RegisterView> {
           ],
           const SizedBox(height: 22),
           BusyButton(
-            label: last ? 'Créer mon compte' : 'Continuer',
-            icon: last ? null : Icons.arrow_forward_rounded,
+            label: last
+                ? 'Créer mon compte'
+                : (_step == 0 && _pro != null)
+                ? 'Continuer sur le site'
+                : 'Continuer',
+            icon: last
+                ? null
+                : (_step == 0 && _pro != null)
+                ? Icons.open_in_new_rounded
+                : Icons.arrow_forward_rounded,
             busy: _busy,
             onPressed: _next,
-          ),
-          const SizedBox(height: 18),
-          const Text(
-            'Un code de vérification vous sera envoyé par e-mail.',
-            textAlign: TextAlign.center,
-            style: TextStyle(color: AppColors.textSecondary, fontSize: 13),
           ),
         ],
       ),
@@ -246,6 +269,33 @@ class _RegisterViewState extends State<RegisterView> {
   }
 
   Widget _gap() => const SizedBox(height: 16);
+
+  Widget _profile() => Column(
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    children: [
+      _ProfileSwitch(
+        pro: _proMode,
+        onChanged: (pro) => setState(() {
+          _proMode = pro;
+          _pro = pro ? _Pro.values.first : null;
+        }),
+      ),
+      AnimatedSize(
+        duration: const Duration(milliseconds: 260),
+        curve: Curves.easeOutCubic,
+        alignment: Alignment.topCenter,
+        child: _proMode
+            ? Padding(
+                padding: const EdgeInsets.only(top: 12),
+                child: _ProRoles(
+                  selected: _pro ?? _Pro.values.first,
+                  onChanged: (r) => setState(() => _pro = r),
+                ),
+              )
+            : const SizedBox(width: double.infinity),
+      ),
+    ],
+  );
 
   Widget _text(
     String name,
@@ -434,7 +484,7 @@ class _StepHeader extends StatelessWidget {
     crossAxisAlignment: CrossAxisAlignment.start,
     children: [
       const Text(
-        'Créer un compte patient',
+        'Créer un compte',
         style: TextStyle(
           fontFamily: AppTheme.titleFont,
           color: Colors.white,
@@ -604,6 +654,172 @@ class _Rule extends StatelessWidget {
           ),
         ],
       ),
+    );
+  }
+}
+
+/// Métiers des professionnels : leur inscription (avec agrément) se fait sur le site.
+enum _Pro {
+  doctor('Médecin', Icons.medical_services_rounded, '/doctor/register/'),
+  pharmacy('Pharmacie', Icons.local_pharmacy_rounded, '/pharmacy/register/'),
+  bloodBank('Banque de sang', Icons.bloodtype_rounded, '/bloodbank/register/'),
+  emergency('Urgences', Icons.emergency_rounded, '/emergency/register/');
+
+  const _Pro(this.label, this.icon, this.path);
+
+  final String label;
+  final IconData icon;
+  final String path;
+}
+
+/// Bascule « Patient / Professionnel » avec un curseur qui glisse.
+class _ProfileSwitch extends StatelessWidget {
+  const _ProfileSwitch({required this.pro, required this.onChanged});
+
+  final bool pro;
+  final ValueChanged<bool> onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    Widget option(String label, IconData icon, bool value) {
+      final selected = pro == value;
+      final color = selected ? AppColors.primary : AppColors.textSecondary;
+      return Expanded(
+        child: Semantics(
+          button: true,
+          selected: selected,
+          child: InkWell(
+            borderRadius: BorderRadius.circular(12),
+            onTap: () => onChanged(value),
+            child: SizedBox(
+              height: 46,
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  Icon(icon, size: 19, color: color),
+                  const SizedBox(width: 7),
+                  Flexible(
+                    child: Text(
+                      label,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700, color: color),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      );
+    }
+
+    return Container(
+      padding: const EdgeInsets.all(4),
+      decoration: BoxDecoration(
+        color: AppColors.surfaceMuted,
+        borderRadius: BorderRadius.circular(16),
+      ),
+      child: Stack(
+        children: [
+          AnimatedAlign(
+            duration: const Duration(milliseconds: 260),
+            curve: Curves.easeOutCubic,
+            alignment: pro ? Alignment.centerRight : Alignment.centerLeft,
+            child: FractionallySizedBox(
+              widthFactor: 0.5,
+              child: Container(
+                height: 46,
+                decoration: BoxDecoration(
+                  color: AppColors.surface,
+                  borderRadius: BorderRadius.circular(12),
+                  boxShadow: [
+                    BoxShadow(
+                      color: AppColors.navy.withValues(alpha: 0.10),
+                      blurRadius: 10,
+                      offset: const Offset(0, 3),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+          Row(
+            children: [
+              option('Patient', Icons.person_rounded, false),
+              option('Professionnel', Icons.badge_rounded, true),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Choix du métier, une fois « Professionnel » sélectionné.
+class _ProRoles extends StatelessWidget {
+  const _ProRoles({required this.selected, required this.onChanged});
+
+  final _Pro selected;
+  final ValueChanged<_Pro> onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    Widget chip(_Pro role) {
+      final on = role == selected;
+      final radius = BorderRadius.circular(12);
+      return Expanded(
+        child: Semantics(
+          button: true,
+          selected: on,
+          child: Material(
+            color: on ? AppColors.primarySoft : AppColors.surface,
+            borderRadius: radius,
+            child: InkWell(
+              borderRadius: radius,
+              onTap: () => onChanged(role),
+              child: AnimatedContainer(
+                duration: const Duration(milliseconds: 180),
+                height: 48,
+                padding: const EdgeInsets.symmetric(horizontal: 10),
+                decoration: BoxDecoration(
+                  borderRadius: radius,
+                  border: Border.all(
+                    color: on ? AppColors.primary : AppColors.border,
+                    width: on ? 1.6 : 1,
+                  ),
+                ),
+                child: Row(
+                  children: [
+                    Icon(role.icon, size: 18, color: on ? AppColors.primary : AppColors.textSecondary),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Text(
+                        role.label,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          fontSize: 14,
+                          fontWeight: FontWeight.w700,
+                          color: on ? AppColors.primary : AppColors.textBody,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+    }
+
+    return Column(
+      children: [
+        Row(children: [chip(_Pro.doctor), const SizedBox(width: 10), chip(_Pro.pharmacy)]),
+        const SizedBox(height: 10),
+        Row(children: [chip(_Pro.bloodBank), const SizedBox(width: 10), chip(_Pro.emergency)]),
+      ],
     );
   }
 }

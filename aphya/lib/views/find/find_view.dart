@@ -2,13 +2,18 @@ import 'package:flutter/material.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../../api/session.dart';
+import '../../components/page.dart';
 import '../../components/ui.dart';
+import '../pharma/pharmacy_shop_view.dart';
 import '../../utils/app_colors.dart';
 import '../../utils/app_theme.dart';
 
 /// Aphya Find : les pharmacies vérifiées, avec appel et itinéraire.
 class FindView extends StatefulWidget {
-  const FindView({super.key});
+  const FindView({super.key, this.standalone = false});
+
+  /// Ouverte depuis un autre écran : flèche de retour en haut.
+  final bool standalone;
 
   @override
   State<FindView> createState() => _FindViewState();
@@ -20,6 +25,11 @@ class _FindViewState extends State<FindView> {
 
   @override
   Widget build(BuildContext context) {
+    final body = _body(context);
+    return widget.standalone ? AppPage(body: body) : body;
+  }
+
+  Widget _body(BuildContext context) {
     final api = SessionScope.of(context).api;
     return ApiLoader(
       load: () => api.get('pharmacies/'),
@@ -33,13 +43,8 @@ class _FindViewState extends State<FindView> {
           return (q.isEmpty || text.contains(q)) &&
               (!_openOnly || p['is_open'] == true);
         }).toList();
-        return ListView(
-          padding: EdgeInsets.fromLTRB(
-            16,
-            MediaQuery.paddingOf(context).top + 14,
-            16,
-            28,
-          ),
+        return PageList(
+          top: widget.standalone ? 0 : MediaQuery.paddingOf(context).top + 14,
           children: [
             const Eyebrow('Aphya Find'),
             const SizedBox(height: 4),
@@ -183,43 +188,56 @@ class _ShopCard extends StatelessWidget {
               ),
             ),
           ],
-          if (phone.isNotEmpty || (lat != null && lon != null)) ...[
-            const SizedBox(height: 12),
-            Row(
-              children: [
-                if (phone.isNotEmpty)
-                  Expanded(
-                    child: OutlinedButton.icon(
-                      onPressed: () => launchUrl(
-                        Uri(scheme: 'tel', path: phone.replaceAll(' ', '')),
+          const SizedBox(height: 12),
+          Row(
+            children: [
+              Expanded(
+                child: FilledButton.icon(
+                  onPressed: () => Navigator.of(context).push(
+                    MaterialPageRoute(
+                      builder: (_) => PharmacyShopView(
+                        pharmacyId: p['id'] as int,
+                        name: p['name'] as String,
                       ),
-                      style: OutlinedButton.styleFrom(
-                        minimumSize: const Size(0, 42),
-                      ),
-                      icon: const Icon(Icons.call_outlined, size: 18),
-                      label: const Text('Appeler'),
                     ),
                   ),
-                if (phone.isNotEmpty && lat != null) const SizedBox(width: 10),
-                if (lat != null && lon != null)
-                  Expanded(
-                    child: FilledButton.icon(
-                      onPressed: () => launchUrl(
-                        Uri.parse(
-                          'https://www.google.com/maps/dir/?api=1&destination=$lat,$lon',
-                        ),
-                        mode: LaunchMode.externalApplication,
+                  style: FilledButton.styleFrom(minimumSize: const Size(0, 42)),
+                  icon: const Icon(Icons.storefront_rounded, size: 18),
+                  label: const Text('Voir la boutique'),
+                ),
+              ),
+              if (lat != null && lon != null) ...[
+                const SizedBox(width: 8),
+                Expanded(
+                  child: OutlinedButton.icon(
+                    onPressed: () => launchUrl(
+                      Uri.parse(
+                        'https://www.google.com/maps/dir/?api=1&destination=$lat,$lon',
                       ),
-                      style: FilledButton.styleFrom(
-                        minimumSize: const Size(0, 42),
-                      ),
-                      icon: const Icon(Icons.directions_outlined, size: 18),
-                      label: const Text('Itinéraire'),
+                      mode: LaunchMode.externalApplication,
                     ),
+                    style: OutlinedButton.styleFrom(minimumSize: const Size(0, 42)),
+                    icon: const Icon(Icons.directions_outlined, size: 18),
+                    label: const Text('Itinéraire'),
                   ),
+                ),
               ],
-            ),
-          ],
+              if (phone.isNotEmpty) ...[
+                const SizedBox(width: 8),
+                IconButton.outlined(
+                  tooltip: 'Appeler',
+                  onPressed: () => launchUrl(
+                    Uri(scheme: 'tel', path: phone.replaceAll(' ', '')),
+                  ),
+                  style: IconButton.styleFrom(
+                    side: const BorderSide(color: AppColors.border),
+                    minimumSize: const Size(42, 42),
+                  ),
+                  icon: const Icon(Icons.call_outlined, size: 19, color: AppColors.primary),
+                ),
+              ],
+            ],
+          ),
         ],
       ),
     );

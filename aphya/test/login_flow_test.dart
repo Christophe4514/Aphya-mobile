@@ -1,6 +1,7 @@
 import 'dart:convert';
 
 import 'package:aphya/api/api_client.dart';
+import 'package:aphya/api/cart.dart';
 import 'package:aphya/api/session.dart';
 import 'package:aphya/main.dart';
 import 'package:flutter/material.dart';
@@ -31,7 +32,7 @@ MockClient fakeServer(List<Map<String, dynamic>> logins) {
       if (body['password'] != 'Bon#2026') {
         return json({'detail': 'Identifiant ou mot de passe incorrect.'}, 401);
       }
-      if (body['role'] != 'patient') {
+      if (body.containsKey('role') && body['role'] != 'patient') {
         return json({
           'detail':
               'Ce compte est un compte « Patient ». Choisissez ce profil.',
@@ -93,7 +94,7 @@ void main() {
     final session = Session(
       api: ApiClient(httpClient: fakeServer(logins), store: MemoryTokenStore()),
     );
-    await tester.pumpWidget(AphyaApp(session: session));
+    await tester.pumpWidget(AphyaApp(session: session, cart: Cart(persist: false)));
     await session.restore();
     await tester.pumpAndSettle();
   }
@@ -122,7 +123,7 @@ void main() {
     expect(find.text('Le numéro doit contenir 9 chiffres'), findsOneWidget);
   });
 
-  testWidgets('le numéro est formaté et envoyé avec le profil choisi', (
+  testWidgets('le numéro est formaté, sans profil à choisir', (
     tester,
   ) async {
     await pumpApp(tester);
@@ -132,14 +133,13 @@ void main() {
     );
     expect(phone.controller.text, '81 000 99 99');
 
-    await tapVisible(tester, find.text('Professionnel'));
-    await tapVisible(tester, find.text('Médecin'));
+    expect(find.text('Professionnel'), findsNothing);
     await tester.enterText(password, 'Bon#2026');
     await tapVisible(tester, find.text('Se connecter'));
 
     expect(logins.single['identifier'], '0810009999');
-    expect(logins.single['role'], 'doctor');
-    expect(find.textContaining('compte « Patient »'), findsOneWidget);
+    expect(logins.single.containsKey('role'), isFalse);
+    expect(find.text('Bonjour, Marie'), findsOneWidget);
   });
 
   testWidgets('une connexion réussie ouvre l\'accueil patient', (tester) async {

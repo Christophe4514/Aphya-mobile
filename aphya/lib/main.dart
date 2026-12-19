@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:responsive_framework/responsive_framework.dart';
 
+import 'api/cart.dart';
 import 'api/session.dart';
 import 'components/aphya_logo.dart';
 import 'models/user_role.dart';
@@ -19,27 +20,34 @@ void main() {
 }
 
 class AphyaApp extends StatelessWidget {
-  const AphyaApp({super.key, required this.session});
+  AphyaApp({super.key, required this.session, Cart? cart})
+    : cart = cart ?? (Cart()..load());
 
   final Session session;
+
+  /// Panier du patient (gardé sur le téléphone).
+  final Cart cart;
 
   @override
   Widget build(BuildContext context) {
     return SessionScope(
       session: session,
-      child: MaterialApp(
-        title: 'APHYA',
-        debugShowCheckedModeBanner: false,
-        theme: AppTheme.light,
-        // Toute l'application en français (calendriers, boutons système…).
-        locale: const Locale('fr'),
-        supportedLocales: const [Locale('fr')],
-        localizationsDelegates: GlobalMaterialLocalizations.delegates,
-        builder: (context, child) => ResponsiveBreakpoints.builder(
-          breakpoints: AppResponsive.breakpoints,
-          child: child!,
+      child: CartScope(
+        cart: cart,
+        child: MaterialApp(
+          title: 'APHYA',
+          debugShowCheckedModeBanner: false,
+          theme: AppTheme.light,
+          // Toute l'application en français (calendriers, boutons système…).
+          locale: const Locale('fr'),
+          supportedLocales: const [Locale('fr')],
+          localizationsDelegates: GlobalMaterialLocalizations.delegates,
+          builder: (context, child) => ResponsiveBreakpoints.builder(
+            breakpoints: AppResponsive.breakpoints,
+            child: child!,
+          ),
+          home: const _Gate(),
         ),
-        home: const _Gate(),
       ),
     );
   }

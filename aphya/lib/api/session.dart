@@ -67,12 +67,13 @@ class Session extends ChangeNotifier {
   Future<LoginStep?> login({
     required String identifier,
     required String password,
-    required UserRole role,
+    UserRole? role,
   }) async {
+    // Sans profil choisi, le serveur ouvre l'espace du compte (comme le site).
     final data = await api.post('login/', {
       'identifier': identifier,
       'password': password,
-      'role': role.code,
+      if (role != null) 'role': role.code,
     });
     return _handle(data);
   }

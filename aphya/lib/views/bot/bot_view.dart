@@ -1,13 +1,17 @@
 import 'package:flutter/material.dart';
 
 import '../../api/session.dart';
+import '../../components/page.dart';
 import '../../components/ui.dart';
 import '../../utils/app_colors.dart';
 import '../../utils/app_theme.dart';
 
 /// Aphya Bot : vérifie un médicament avec le dossier (allergies, maladies, ordonnances).
 class BotView extends StatefulWidget {
-  const BotView({super.key});
+  const BotView({super.key, this.standalone = false});
+
+  /// Ouvert depuis un autre écran (flèche de retour en haut).
+  final bool standalone;
 
   @override
   State<BotView> createState() => _BotViewState();
@@ -58,6 +62,11 @@ class _BotViewState extends State<BotView> {
   @override
   Widget build(BuildContext context) {
     final name = SessionScope.of(context).user?.firstName ?? '';
+    final body = _body(name);
+    return widget.standalone ? AppPage(body: body) : body;
+  }
+
+  Widget _body(String name) {
     return Column(
       children: [
         Expanded(
@@ -65,7 +74,7 @@ class _BotViewState extends State<BotView> {
             controller: _scroll,
             padding: EdgeInsets.fromLTRB(
               16,
-              MediaQuery.paddingOf(context).top + 14,
+              widget.standalone ? 0 : MediaQuery.paddingOf(context).top + 14,
               16,
               12,
             ),

@@ -63,11 +63,23 @@ class AppNavigationBar extends StatelessWidget {
     required this.items,
     required this.index,
     required this.onChanged,
+    this.badges = const {},
   });
 
   final List<NavItem> items;
   final int index;
   final ValueChanged<int> onChanged;
+  final Map<int, int> badges;
+
+  Widget _icon(int i, IconData icon) {
+    final n = badges[i] ?? 0;
+    return Badge(
+      isLabelVisible: n > 0,
+      label: Text(n > 99 ? '99+' : '$n'),
+      backgroundColor: AppColors.danger,
+      child: Icon(icon),
+    );
+  }
 
   @override
   Widget build(BuildContext context) => DecoratedBox(
@@ -88,14 +100,105 @@ class AppNavigationBar extends StatelessWidget {
       labelBehavior: NavigationDestinationLabelBehavior.alwaysShow,
       animationDuration: const Duration(milliseconds: 350),
       destinations: [
-        for (final item in items)
+        for (final (i, item) in items.indexed)
           NavigationDestination(
-            icon: Icon(item.icon),
-            selectedIcon: Icon(item.selected),
+            icon: _icon(i, item.icon),
+            selectedIcon: _icon(i, item.selected),
             label: item.label,
             tooltip: '',
           ),
       ],
     ),
   );
+}
+
+/// Coque d'un espace : onglets en bas sur téléphone, rail à gauche sur tablette.
+class AdaptiveShell extends StatelessWidget {
+  const AdaptiveShell({
+    super.key,
+    required this.items,
+    required this.index,
+    required this.onChanged,
+    required this.children,
+    this.badges = const {},
+  });
+
+  final List<NavItem> items;
+  final int index;
+  final ValueChanged<int> onChanged;
+  final List<Widget> children;
+
+  /// Pastille rouge par onglet (index → nombre).
+  final Map<int, int> badges;
+
+  Widget _icon(int i, IconData icon) {
+    final n = badges[i] ?? 0;
+    return Badge(
+      isLabelVisible: n > 0,
+      label: Text(n > 99 ? '99+' : '$n'),
+      backgroundColor: AppColors.danger,
+      child: Icon(icon),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final wide = MediaQuery.sizeOf(context).width >= 720;
+    final body = FadeIndexedStack(index: index, children: children);
+    if (!wide) {
+      return Scaffold(
+        body: body,
+        bottomNavigationBar: AppNavigationBar(
+          items: items,
+          index: index,
+          onChanged: onChanged,
+          badges: badges,
+        ),
+      );
+    }
+    return Scaffold(
+      body: Row(
+        children: [
+          DecoratedBox(
+            decoration: const BoxDecoration(
+              color: AppColors.surface,
+              border: Border(right: BorderSide(color: AppColors.border)),
+            ),
+            child: SafeArea(
+              right: false,
+              child: NavigationRail(
+                selectedIndex: index,
+                onDestinationSelected: onChanged,
+                labelType: NavigationRailLabelType.all,
+                backgroundColor: AppColors.surface,
+                indicatorColor: AppColors.primarySoft,
+                groupAlignment: -0.85,
+                selectedLabelTextStyle: const TextStyle(
+                  color: AppColors.primary,
+                  fontWeight: FontWeight.w800,
+                  fontSize: 12,
+                ),
+                unselectedLabelTextStyle: const TextStyle(
+                  color: AppColors.textSecondary,
+                  fontWeight: FontWeight.w700,
+                  fontSize: 12,
+                ),
+                selectedIconTheme: const IconThemeData(color: AppColors.primary),
+                unselectedIconTheme: const IconThemeData(color: AppColors.textSecondary),
+                destinations: [
+                  for (final (i, it) in items.indexed)
+                    NavigationRailDestination(
+                      icon: _icon(i, it.icon),
+                      selectedIcon: _icon(i, it.selected),
+                      label: Text(it.label),
+                    ),
+                ],
+              ),
+            ),
+          ),
+          Expanded(child: body),
+        ],
+      ),
+    );
+  }
 }

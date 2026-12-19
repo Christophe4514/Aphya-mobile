@@ -1,16 +1,18 @@
 import 'package:flutter/material.dart';
 
-/// Palette APHYA, identique au site : blanc, ardoise, bleu #435ebe / #2f3f8f,
-/// rouge réservé à l'urgence.
+/// Palette APHYA, identique à l'espace patient du site (patient_ui.css) :
+/// bleu #2563EB, bleu nuit #1E3A8A, ardoise, rouge réservé à l'urgence.
 abstract final class AppColors {
   // Marque
-  static const Color primary = Color(0xFF435EBE);
-  static const Color navy = Color(0xFF2F3F8F);
-  static const Color primarySoft = Color(0xFFEEF2FF);
-  static const Color primaryLine = Color(0xFFC7D0EE);
+  static const Color primary = Color(0xFF2563EB);
+  static const Color navy = Color(0xFF1E3A8A);
+  static const Color primarySoft = Color(0xFFEFF4FF);
+  static const Color primaryDark = Color(0xFF1D4ED8);
+  static const Color ink = Color(0xFF0B1B3F);
+  static const Color primaryLine = Color(0xFFBFDBFE);
 
   // Urgence et états
-  static const Color danger = Color(0xFFB91C1C);
+  static const Color danger = Color(0xFFDC2626);
   static const Color dangerSoft = Color(0xFFFEF2F2);
   static const Color dangerText = Color(0xFF991B1B);
   static const Color success = Color(0xFF15803D);
@@ -19,7 +21,7 @@ abstract final class AppColors {
   static const Color warningSoft = Color(0xFFFFF7ED);
 
   // Surfaces
-  static const Color background = Color(0xFFF5F7FB);
+  static const Color background = Color(0xFFF8FAFC);
   static const Color surface = Colors.white;
   static const Color surfaceMuted = Color(0xFFF1F5F9);
   static const Color border = Color(0xFFE2E8F0);

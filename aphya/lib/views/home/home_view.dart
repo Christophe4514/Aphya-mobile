@@ -1,26 +1,29 @@
 import 'package:flutter/material.dart';
 
 import '../../api/session.dart';
-import '../../components/aphya_logo.dart';
+import '../../components/page.dart';
 import '../../components/sos_sheet.dart';
 import '../../components/ui.dart';
 import '../../utils/app_colors.dart';
 import '../../utils/app_theme.dart';
+import '../bot/bot_view.dart';
+import '../core/dossier_view.dart';
 import '../cycle/cycle_view.dart';
-import '../messages/messages_view.dart';
+import '../find/find_view.dart';
 import '../orders/orders_view.dart';
 import '../prescriptions/prescriptions_view.dart';
-import '../profile/notifications_view.dart';
-import '../profile/profile_view.dart';
 import '../treatments/treatments_view.dart';
 
-/// Accueil patient, comme sur le site : salutation, recherche, urgence,
-/// prise à confirmer, raccourcis groupés et ordonnances à servir.
+/// Accueil patient, comme le tableau de bord du site : recherche rapide, SOS,
+/// prise à confirmer, raccourcis, « En cours » et Pass santé.
 class HomeView extends StatelessWidget {
   const HomeView({super.key, required this.onOpenTab});
 
-  /// Ouvre un onglet : 1 Aphya Core, 2 AphyaPharma (avec une recherche), 3 Aphya Find, 4 Aphya Bot.
+  /// Ouvre un onglet : 1 Chercher (avec une recherche), 2 Ma santé, 3 Commandes.
   final void Function(int tab, {String? query}) onOpenTab;
+
+  static void _push(BuildContext context, Widget page) =>
+      Navigator.of(context).push(MaterialPageRoute(builder: (_) => page));
 
   @override
   Widget build(BuildContext context) {
@@ -30,274 +33,273 @@ class HomeView extends StatelessWidget {
       builder: (context, data, reload) {
         final due = listOf(data['due']);
         final prescriptions = listOf(data['prescriptions']);
+        final orders = listOf(data['orders']);
         final dossier = data['dossier'] as Map<String, dynamic>;
-        return ListView(
-          padding: EdgeInsets.zero,
+        final female = session.user?.isFemale ?? false;
+        final shortcuts = <(IconData, String, VoidCallback)>[
+          (Icons.description_rounded, 'Ordonnances', () => _push(context, const PrescriptionsView())),
+          (Icons.alarm_rounded, 'Traitements', () => _push(context, const TreatmentsView())),
+          (Icons.folder_shared_rounded, 'Aphya Core', () => _push(context, const DossierView(standalone: true))),
+          (Icons.near_me_rounded, 'Aphya Find', () => _push(context, const FindView(standalone: true))),
+          if (female) (Icons.calendar_month_rounded, 'Mon cycle', () => _push(context, const CycleView())),
+          (Icons.smart_toy_rounded, 'Aphya Bot', () => _push(context, const BotView(standalone: true))),
+        ];
+        return PageList(
+          top: 0,
           children: [
-            _Hero(
-              greeting: data['greeting'] as String,
-              firstName: data['first_name'] as String,
-              unread: data['unread'] as int,
-              onSearch: (q) => onOpenTab(2, query: q),
-            ),
-            Padding(
-              padding: const EdgeInsets.fromLTRB(16, 16, 16, 28),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  const _SosCard(),
-                  if (due.isNotEmpty) ...[
-                    const SizedBox(height: 14),
-                    _DueCard(
-                      intake: due.first,
-                      more: due.length - 1,
-                      onDone: reload,
-                    ),
-                  ],
-                  const SectionTitle('Ma santé'),
-                  _ActionGrid(
-                    actions: [
-                      _Action(
-                        Icons.folder_open_rounded,
-                        'Aphya Core',
-                        'Dossier médical',
-                        () => onOpenTab(1),
-                      ),
-                      _Action(
-                        Icons.description_outlined,
-                        'Mes ordonnances',
-                        'Codes et suivi',
-                        () => _push(context, const PrescriptionsView()),
-                      ),
-                      _Action(
-                        Icons.notifications_active_outlined,
-                        'Mes traitements',
-                        'Prises du jour',
-                        () => _push(context, const TreatmentsView()),
-                      ),
-                      _Action(
-                        Icons.forum_outlined,
-                        'Messages',
-                        'Mes médecins',
-                        () => _push(context, const MessagesView()),
-                      ),
-                      if (session.user?.isFemale ?? false)
-                        _Action(
-                          Icons.calendar_month_outlined,
-                          'Mon cycle',
-                          'Suivi des règles',
-                          () => _push(context, const CycleView()),
-                        ),
-                      _Action(
-                        Icons.smart_toy_outlined,
-                        'Aphya Bot',
-                        'Vérifier un médicament',
-                        () => onOpenTab(4),
+            _QuickSearch(onSearch: (q) => onOpenTab(1, query: q)),
+            const SizedBox(height: 14),
+            const _SosCard(),
+            if (due.isNotEmpty) ...[
+              const SizedBox(height: 12),
+              _DueCard(intake: due.first, more: due.length - 1, onDone: reload),
+            ],
+            const SizedBox(height: 18),
+            _Shortcuts(items: shortcuts),
+            if (orders.isNotEmpty || prescriptions.isNotEmpty) ...[
+              const SectionTitle('En cours'),
+              AppCard(
+                padding: EdgeInsets.zero,
+                child: Column(
+                  children: [
+                    for (final (i, o) in orders.indexed) ...[
+                      if (i > 0) const Divider(height: 1, indent: 66),
+                      _Row(
+                        icon: Icons.shopping_bag_rounded,
+                        title: 'Commande #${o['id']}',
+                        subtitle: '${o['pharmacy']} · ${formatF(o['total'] as num)}',
+                        tag: orderStatusShort(o['status'] as String, o['status_label'] as String),
+                        color: orderStatusColor(o['status'] as String),
+                        onTap: () => _push(context, OrderDetailView(orderId: o['id'] as int)),
                       ),
                     ],
-                  ),
-                  const SectionTitle('Pharmacie'),
-                  _ActionGrid(
-                    actions: [
-                      _Action(
-                        Icons.medication_outlined,
-                        'AphyaPharma',
-                        'Trouver un médicament',
-                        () => onOpenTab(2),
-                      ),
-                      _Action(
-                        Icons.map_outlined,
-                        'Aphya Find',
-                        'Pharmacies proches',
-                        () => onOpenTab(3),
-                      ),
-                      _Action(
-                        Icons.shopping_bag_outlined,
-                        'Mes commandes',
-                        'Réservations',
-                        () => _push(context, const OrdersView()),
-                      ),
-                    ],
-                  ),
-                  SectionTitle(
-                    'Ordonnances à servir',
-                    action: prescriptions.isEmpty ? null : 'Tout voir',
-                    onAction: () => _push(context, const PrescriptionsView()),
-                  ),
-                  if (prescriptions.isEmpty)
-                    const EmptyState(
-                      icon: Icons.description_outlined,
-                      title: 'Aucune ordonnance en attente',
-                      message: 'Les ordonnances de vos médecins arrivent ici.',
-                    )
-                  else
-                    for (final rx in prescriptions) ...[
-                      PrescriptionTile(
-                        rx: rx,
+                    for (final (i, rx) in prescriptions.indexed) ...[
+                      if (i > 0 || orders.isNotEmpty) const Divider(height: 1, indent: 66),
+                      _Row(
+                        icon: Icons.description_rounded,
+                        title: rx['doctor'] as String,
+                        subtitle: (listOf(rx['items'])).map((it) => it['name']).join(', '),
+                        tag: 'À servir',
+                        color: AppColors.primary,
                         onTap: () => _push(context, const PrescriptionsView()),
                       ),
-                      const SizedBox(height: 10),
                     ],
-                  const SectionTitle('Mon dossier'),
-                  _DossierCard(dossier: dossier, onOpen: () => onOpenTab(1)),
-                ],
+                  ],
+                ),
               ),
+            ],
+            const SizedBox(height: 18),
+            _PassCard(
+              dossier: dossier,
+              onOpen: () => _push(context, const DossierView(standalone: true)),
             ),
           ],
         );
       },
     );
   }
-
-  static void _push(BuildContext context, Widget page) =>
-      Navigator.of(context).push(MaterialPageRoute(builder: (_) => page));
 }
 
-class _Hero extends StatefulWidget {
-  const _Hero({
-    required this.greeting,
-    required this.firstName,
-    required this.unread,
-    required this.onSearch,
-  });
+class _QuickSearch extends StatefulWidget {
+  const _QuickSearch({required this.onSearch});
 
-  final String greeting;
-  final String firstName;
-  final int unread;
   final ValueChanged<String> onSearch;
 
   @override
-  State<_Hero> createState() => _HeroState();
+  State<_QuickSearch> createState() => _QuickSearchState();
 }
 
-class _HeroState extends State<_Hero> {
-  final _search = TextEditingController();
+class _QuickSearchState extends State<_QuickSearch> {
+  final _c = TextEditingController();
 
   @override
   void dispose() {
-    _search.dispose();
+    _c.dispose();
     super.dispose();
   }
 
-  void _submit() {
-    widget.onSearch(_search.text.trim());
+  void _go(String q) {
     FocusScope.of(context).unfocus();
+    widget.onSearch(q.trim());
   }
 
   @override
-  Widget build(BuildContext context) {
-    final user = SessionScope.of(context).user!;
-    return Container(
-      padding: EdgeInsets.fromLTRB(
-        16,
-        MediaQuery.paddingOf(context).top + 12,
-        16,
-        22,
-      ),
-      decoration: const BoxDecoration(
-        gradient: LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: [AppColors.primary, AppColors.navy],
+  Widget build(BuildContext context) => Column(
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    children: [
+      TextField(
+        controller: _c,
+        textInputAction: TextInputAction.search,
+        onSubmitted: _go,
+        decoration: InputDecoration(
+          hintText: 'Rechercher un médicament',
+          fillColor: AppColors.surfaceMuted,
+          enabledBorder: OutlineInputBorder(
+            borderRadius: BorderRadius.circular(14),
+            borderSide: BorderSide.none,
+          ),
+          prefixIcon: const Icon(Icons.search_rounded, color: AppColors.textHint),
         ),
-        borderRadius: BorderRadius.vertical(bottom: Radius.circular(28)),
       ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              const AphyaLogo(size: 24, light: true),
-              const Spacer(),
-              IconButton(
-                tooltip: 'Notifications',
-                onPressed: () => Navigator.of(context).push(
-                  MaterialPageRoute(builder: (_) => const NotificationsView()),
-                ),
-                icon: Badge(
-                  isLabelVisible: widget.unread > 0,
-                  label: Text('${widget.unread}'),
-                  backgroundColor: AppColors.danger,
-                  child: const Icon(
-                    Icons.notifications_none_rounded,
-                    color: Colors.white,
-                  ),
-                ),
-              ),
-              const SizedBox(width: 4),
-              InkWell(
-                customBorder: const CircleBorder(),
-                onTap: () => Navigator.of(
-                  context,
-                ).push(MaterialPageRoute(builder: (_) => const ProfileView())),
-                child: InitialsAvatar(user.initials, size: 38, light: true),
-              ),
-            ],
-          ),
-          const SizedBox(height: 20),
-          Text(
-            '${widget.greeting}, ${widget.firstName}',
-            style: TextStyle(
-              color: Colors.white.withValues(alpha: 0.85),
-              fontSize: 14,
-              fontWeight: FontWeight.w600,
-            ),
-          ),
-          const SizedBox(height: 4),
-          const Text(
-            'De quoi avez-vous besoin ?',
-            style: TextStyle(
-              fontFamily: AppTheme.titleFont,
-              color: Colors.white,
-              fontSize: 25,
-              fontWeight: FontWeight.w700,
-              height: 1.15,
-            ),
-          ),
-          const SizedBox(height: 6),
-          Text(
-            'Trouvez, réservez et récupérez votre médicament.',
-            style: TextStyle(
-              color: Colors.white.withValues(alpha: 0.8),
-              fontSize: 13.5,
-            ),
-          ),
-          const SizedBox(height: 16),
-          TextField(
-            controller: _search,
-            textInputAction: TextInputAction.search,
-            onSubmitted: (_) => _submit(),
-            decoration: InputDecoration(
-              hintText: 'Paracétamol, Amoxicilline…',
-              prefixIcon: const Icon(
-                Icons.search_rounded,
-                color: AppColors.textHint,
-              ),
-              suffixIcon: Padding(
-                padding: const EdgeInsets.all(6),
-                child: IconButton.filled(
-                  tooltip: 'Rechercher',
-                  onPressed: _submit,
-                  style: IconButton.styleFrom(
-                    backgroundColor: AppColors.primary,
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(10),
-                    ),
-                  ),
-                  icon: const Icon(
-                    Icons.arrow_forward_rounded,
-                    color: Colors.white,
-                    size: 20,
-                  ),
-                ),
-              ),
-              enabledBorder: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(14),
-                borderSide: BorderSide.none,
-              ),
-            ),
-          ),
+      const SizedBox(height: 10),
+      FilterPills<String>(
+        options: const [
+          ('Paracétamol', 'Paracétamol'),
+          ('Amoxicilline', 'Amoxicilline'),
+          ('Ibuprofène', 'Ibuprofène'),
+          ('Artéméther', 'Antipaludéen'),
         ],
+        value: '',
+        onChanged: _go,
+      ),
+    ],
+  );
+}
+
+class _Shortcuts extends StatelessWidget {
+  const _Shortcuts({required this.items});
+
+  final List<(IconData, String, VoidCallback)> items;
+
+  @override
+  Widget build(BuildContext context) => LayoutBuilder(
+    builder: (context, c) {
+      final cols = c.maxWidth >= 560 ? 6 : 3;
+      final w = (c.maxWidth - 10 * (cols - 1)) / cols;
+      return Wrap(
+        spacing: 10,
+        runSpacing: 10,
+        children: [
+          for (final (icon, label, onTap) in items)
+            SizedBox(
+              width: w,
+              child: AppCard(
+                onTap: onTap,
+                padding: const EdgeInsets.symmetric(vertical: 14, horizontal: 6),
+                child: Column(
+                  children: [
+                    IconTile(icon, size: 42),
+                    const SizedBox(height: 8),
+                    Text(
+                      label,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 12.5),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+        ],
+      );
+    },
+  );
+}
+
+class _Row extends StatelessWidget {
+  const _Row({
+    required this.icon,
+    required this.title,
+    required this.subtitle,
+    required this.tag,
+    required this.color,
+    required this.onTap,
+  });
+
+  final IconData icon;
+  final String title;
+  final String subtitle;
+  final String tag;
+  final Color color;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) => InkWell(
+    onTap: onTap,
+    child: Padding(
+      padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
+      child: Row(
+        children: [
+          IconTile(icon, size: 40),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(title, maxLines: 1, overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(fontWeight: FontWeight.w800)),
+                Text(subtitle, maxLines: 1, overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(color: AppColors.textSecondary, fontSize: 12.5)),
+              ],
+            ),
+          ),
+          const SizedBox(width: 8),
+          Tag(tag, color: color),
+        ],
+      ),
+    ),
+  );
+}
+
+/// Pass santé (fond bleu nuit) : progression du dossier Aphya Core.
+class _PassCard extends StatelessWidget {
+  const _PassCard({required this.dossier, required this.onOpen});
+
+  final Map<String, dynamic> dossier;
+  final VoidCallback onOpen;
+
+  @override
+  Widget build(BuildContext context) {
+    final percent = dossier['percent'] as int;
+    return GestureDetector(
+      onTap: onOpen,
+      child: HeroCard(
+        dark: true,
+        child: Row(
+          children: [
+            SizedBox(
+              width: 62,
+              height: 62,
+              child: Stack(
+                fit: StackFit.expand,
+                children: [
+                  CircularProgressIndicator(
+                    value: percent / 100,
+                    strokeWidth: 6,
+                    strokeCap: StrokeCap.round,
+                    backgroundColor: Colors.white24,
+                    color: const Color(0xFF60A5FA),
+                  ),
+                  Center(
+                    child: Text('$percent%',
+                        style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w800)),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(width: 16),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const Text('Pass santé APHYA',
+                      style: TextStyle(
+                        fontFamily: AppTheme.titleFont,
+                        color: Colors.white,
+                        fontWeight: FontWeight.w800,
+                        fontSize: 18,
+                      )),
+                  const SizedBox(height: 2),
+                  Text(
+                    percent >= 100 ? 'Complet' : 'Compléter en 1 minute',
+                    style: TextStyle(color: Colors.white.withValues(alpha: 0.75)),
+                  ),
+                ],
+              ),
+            ),
+            const Icon(Icons.chevron_right_rounded, color: Colors.white70),
+          ],
+        ),
       ),
     );
   }
@@ -330,15 +332,6 @@ class _SosCard extends StatelessWidget {
                   style: TextStyle(
                     fontWeight: FontWeight.w800,
                     color: AppColors.dangerText,
-                  ),
-                ),
-                SizedBox(height: 2),
-                Text(
-                  'Votre Pass santé et votre personne à prévenir, en un geste.',
-                  style: TextStyle(
-                    fontSize: 12.5,
-                    color: AppColors.dangerText,
-                    height: 1.35,
                   ),
                 ),
               ],
@@ -490,135 +483,6 @@ class _DueCardState extends State<_DueCard> {
               ),
             ],
           ),
-        ],
-      ),
-    );
-  }
-}
-
-class _Action {
-  const _Action(this.icon, this.title, this.subtitle, this.onTap);
-
-  final IconData icon;
-  final String title;
-  final String subtitle;
-  final VoidCallback onTap;
-}
-
-class _ActionGrid extends StatelessWidget {
-  const _ActionGrid({required this.actions});
-
-  final List<_Action> actions;
-
-  @override
-  Widget build(BuildContext context) {
-    return LayoutBuilder(
-      builder: (context, c) {
-        final width = (c.maxWidth - 10) / 2;
-        return Wrap(
-          spacing: 10,
-          runSpacing: 10,
-          children: [
-            for (final a in actions)
-              SizedBox(
-                width: width,
-                child: AppCard(
-                  onTap: a.onTap,
-                  padding: const EdgeInsets.all(14),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      IconTile(a.icon, size: 40),
-                      const SizedBox(height: 12),
-                      Text(
-                        a.title,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(
-                          fontWeight: FontWeight.w800,
-                          fontSize: 14.5,
-                        ),
-                      ),
-                      const SizedBox(height: 2),
-                      Text(
-                        a.subtitle,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(
-                          color: AppColors.textSecondary,
-                          fontSize: 12.5,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-          ],
-        );
-      },
-    );
-  }
-}
-
-class _DossierCard extends StatelessWidget {
-  const _DossierCard({required this.dossier, required this.onOpen});
-
-  final Map<String, dynamic> dossier;
-  final VoidCallback onOpen;
-
-  @override
-  Widget build(BuildContext context) {
-    final percent = dossier['percent'] as int;
-    final missing = (dossier['missing'] as List).cast<String>();
-    return AppCard(
-      onTap: onOpen,
-      child: Row(
-        children: [
-          SizedBox(
-            width: 54,
-            height: 54,
-            child: Stack(
-              alignment: Alignment.center,
-              children: [
-                CircularProgressIndicator(
-                  value: percent / 100,
-                  strokeWidth: 5,
-                  backgroundColor: AppColors.primarySoft,
-                  color: AppColors.primary,
-                ),
-                Text(
-                  '$percent %',
-                  style: const TextStyle(
-                    fontSize: 12,
-                    fontWeight: FontWeight.w800,
-                  ),
-                ),
-              ],
-            ),
-          ),
-          const SizedBox(width: 14),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  'Aphya Core : ${dossier['done']}/${dossier['total']} sections',
-                  style: const TextStyle(fontWeight: FontWeight.w800),
-                ),
-                const SizedBox(height: 2),
-                Text(
-                  missing.isEmpty
-                      ? 'Votre dossier est complet.'
-                      : 'À compléter : ${missing.take(2).join(', ')}${missing.length > 2 ? '…' : ''}',
-                  style: const TextStyle(
-                    color: AppColors.textSecondary,
-                    fontSize: 13,
-                  ),
-                ),
-              ],
-            ),
-          ),
-          const Icon(Icons.chevron_right_rounded, color: AppColors.textHint),
         ],
       ),
     );

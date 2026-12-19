@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../api/session.dart';
+import '../../components/page.dart';
 import '../../components/ui.dart';
 import '../../components/dynamic_form.dart';
 import '../../utils/app_colors.dart';
@@ -11,9 +12,12 @@ import '../../utils/app_theme.dart';
 /// Aphya Core. Sans [patientId] : le dossier du patient connecté (modifiable).
 /// Avec [patientId] : le dossier d'un patient suivi, vu par son médecin (lecture seule).
 class DossierView extends StatelessWidget {
-  const DossierView({super.key, this.patientId});
+  const DossierView({super.key, this.patientId, this.standalone = false});
 
   final int? patientId;
+
+  /// Ouvert depuis un autre écran (flèche de retour en haut).
+  final bool standalone;
 
   @override
   Widget build(BuildContext context) {
@@ -30,13 +34,8 @@ class DossierView extends StatelessWidget {
         final sections = listOf(data['sections']);
         final exams = listOf(data['exams']);
         final missing = (progress['missing'] as List).cast<String>();
-        return ListView(
-          padding: EdgeInsets.fromLTRB(
-            16,
-            MediaQuery.paddingOf(context).top + 12,
-            16,
-            28,
-          ),
+        return PageList(
+          top: standalone || patientId != null ? 0 : MediaQuery.paddingOf(context).top + 12,
           children: [
             _Header(data: data, progress: progress),
             const SizedBox(height: 12),
@@ -130,11 +129,8 @@ class DossierView extends StatelessWidget {
         );
       },
     );
-    if (patientId == null) return loader;
-    return Scaffold(
-      appBar: AppBar(title: const Text('Dossier médical')),
-      body: loader,
-    );
+    if (patientId == null) return standalone ? AppPage(body: loader) : loader;
+    return AppPage(title: 'Dossier médical', body: loader);
   }
 }
 

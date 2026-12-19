@@ -5,7 +5,6 @@ import '../../api/api_client.dart';
 import '../../api/api_config.dart';
 import '../../api/session.dart';
 import '../../components/auth_widgets.dart';
-import '../../models/user_role.dart';
 import '../../utils/app_colors.dart';
 import 'code_view.dart';
 import 'register_view.dart';
@@ -22,13 +21,10 @@ class _LoginViewState extends State<LoginView> {
   final _identifier = TextEditingController();
   final _password = TextEditingController();
 
-  UserRole _role = UserRole.patient;
   bool _useEmail = false;
   bool _busy = false;
   bool _submitted = false;
   String? _error;
-
-  bool get _isPro => _role != UserRole.patient;
 
   @override
   void dispose() {
@@ -59,7 +55,7 @@ class _LoginViewState extends State<LoginView> {
       // En cas de succès, l'accueil remplace cet écran (voir _Gate dans main.dart).
       final step = await SessionScope.read(
         context,
-      ).login(identifier: identifier, password: _password.text, role: _role);
+      ).login(identifier: identifier, password: _password.text);
       if (step != null && mounted) {
         _password.clear();
         await Navigator.of(
@@ -84,16 +80,11 @@ class _LoginViewState extends State<LoginView> {
     _error = null;
   });
 
-  void _setRole(UserRole role) => setState(() {
-    _role = role;
-    _error = null;
-  });
-
   @override
   Widget build(BuildContext context) {
     return AuthScaffold(
       title: 'Connexion',
-      subtitle: 'Heureux de vous revoir. Choisissez votre profil.',
+      subtitle: 'Heureux de vous revoir.',
       children: [
         Form(
           key: _formKey,
@@ -104,26 +95,6 @@ class _LoginViewState extends State<LoginView> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                _ProfileSwitch(
-                  pro: _isPro,
-                  onChanged: (pro) =>
-                      _setRole(pro ? UserRole.doctor : UserRole.patient),
-                ),
-                AnimatedSize(
-                  duration: const Duration(milliseconds: 260),
-                  curve: Curves.easeOutCubic,
-                  alignment: Alignment.topCenter,
-                  child: _isPro
-                      ? Padding(
-                          padding: const EdgeInsets.only(top: 12),
-                          child: _ProRoles(
-                            selected: _role,
-                            onChanged: _setRole,
-                          ),
-                        )
-                      : const SizedBox(width: double.infinity),
-                ),
-                const SizedBox(height: 22),
                 FieldLabel(
                   _useEmail
                       ? "E-mail ou nom d'utilisateur"
@@ -206,11 +177,9 @@ class _LoginViewState extends State<LoginView> {
               style: TextStyle(fontSize: 15, color: AppColors.textSecondary),
             ),
             TextButton(
-              onPressed: () => _isPro
-                  ? _openSite('/register/select/')
-                  : Navigator.of(context).push(
-                      MaterialPageRoute(builder: (_) => const RegisterView()),
-                    ),
+              onPressed: () => Navigator.of(context).push(
+                MaterialPageRoute(builder: (_) => const RegisterView()),
+              ),
               style: TextButton.styleFrom(
                 textStyle: const TextStyle(
                   fontSize: 15,
@@ -219,199 +188,6 @@ class _LoginViewState extends State<LoginView> {
               ),
               child: const Text('Créer un compte'),
             ),
-          ],
-        ),
-      ],
-    );
-  }
-}
-
-/// Bascule « Patient / Professionnel » avec un curseur qui glisse.
-class _ProfileSwitch extends StatelessWidget {
-  const _ProfileSwitch({required this.pro, required this.onChanged});
-
-  final bool pro;
-  final ValueChanged<bool> onChanged;
-
-  @override
-  Widget build(BuildContext context) {
-    Widget option(String label, IconData icon, bool value) {
-      final selected = pro == value;
-      return Expanded(
-        child: Semantics(
-          button: true,
-          selected: selected,
-          child: InkWell(
-            borderRadius: BorderRadius.circular(12),
-            onTap: () => onChanged(value),
-            child: SizedBox(
-              height: 46,
-              child: Row(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  Icon(
-                    icon,
-                    size: 19,
-                    color: selected
-                        ? AppColors.primary
-                        : AppColors.textSecondary,
-                  ),
-                  const SizedBox(width: 7),
-                  Flexible(
-                    child: AnimatedDefaultTextStyle(
-                      duration: const Duration(milliseconds: 200),
-                      style: TextStyle(
-                        fontFamily: Theme.of(
-                          context,
-                        ).textTheme.bodyMedium?.fontFamily,
-                        fontSize: 15,
-                        fontWeight: FontWeight.w700,
-                        color: selected
-                            ? AppColors.primary
-                            : AppColors.textSecondary,
-                      ),
-                      child: Text(
-                        label,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ),
-        ),
-      );
-    }
-
-    return Container(
-      padding: const EdgeInsets.all(4),
-      decoration: BoxDecoration(
-        color: AppColors.surfaceMuted,
-        borderRadius: BorderRadius.circular(16),
-      ),
-      child: Stack(
-        children: [
-          AnimatedAlign(
-            duration: const Duration(milliseconds: 260),
-            curve: Curves.easeOutCubic,
-            alignment: pro ? Alignment.centerRight : Alignment.centerLeft,
-            child: FractionallySizedBox(
-              widthFactor: 0.5,
-              child: Container(
-                height: 46,
-                decoration: BoxDecoration(
-                  color: AppColors.surface,
-                  borderRadius: BorderRadius.circular(12),
-                  boxShadow: [
-                    BoxShadow(
-                      color: AppColors.navy.withValues(alpha: 0.10),
-                      blurRadius: 10,
-                      offset: const Offset(0, 3),
-                    ),
-                  ],
-                ),
-              ),
-            ),
-          ),
-          Row(
-            children: [
-              option('Patient', Icons.person_rounded, false),
-              option('Professionnel', Icons.badge_rounded, true),
-            ],
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-/// Choix du métier, une fois « Professionnel » sélectionné.
-class _ProRoles extends StatelessWidget {
-  const _ProRoles({required this.selected, required this.onChanged});
-
-  final UserRole selected;
-  final ValueChanged<UserRole> onChanged;
-
-  static const _roles = [
-    (UserRole.doctor, Icons.medical_services_rounded),
-    (UserRole.pharmacy, Icons.local_pharmacy_rounded),
-    (UserRole.bloodBank, Icons.bloodtype_rounded),
-    (UserRole.emergency, Icons.emergency_rounded),
-  ];
-
-  @override
-  Widget build(BuildContext context) {
-    Widget chip((UserRole, IconData) r) {
-      final (role, icon) = r;
-      final on = role == selected;
-      final radius = BorderRadius.circular(12);
-      return Expanded(
-        child: Semantics(
-          button: true,
-          selected: on,
-          child: Material(
-            color: on ? AppColors.primarySoft : AppColors.surface,
-            borderRadius: radius,
-            child: InkWell(
-              borderRadius: radius,
-              onTap: () => onChanged(role),
-              child: AnimatedContainer(
-                duration: const Duration(milliseconds: 180),
-                height: 44,
-                padding: const EdgeInsets.symmetric(horizontal: 10),
-                decoration: BoxDecoration(
-                  borderRadius: radius,
-                  border: Border.all(
-                    color: on ? AppColors.primary : AppColors.border,
-                    width: on ? 1.6 : 1,
-                  ),
-                ),
-                child: Row(
-                  children: [
-                    Icon(
-                      icon,
-                      size: 18,
-                      color: on ? AppColors.primary : AppColors.textSecondary,
-                    ),
-                    const SizedBox(width: 8),
-                    Expanded(
-                      child: Text(
-                        role.label,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(
-                          fontSize: 14,
-                          fontWeight: FontWeight.w700,
-                          color: on ? AppColors.primary : AppColors.textBody,
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ),
-          ),
-        ),
-      );
-    }
-
-    return Column(
-      children: [
-        Row(
-          children: [
-            chip(_roles[0]),
-            const SizedBox(width: 10),
-            chip(_roles[1]),
-          ],
-        ),
-        const SizedBox(height: 10),
-        Row(
-          children: [
-            chip(_roles[2]),
-            const SizedBox(width: 10),
-            chip(_roles[3]),
           ],
         ),
       ],
