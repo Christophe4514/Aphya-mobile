@@ -23,12 +23,77 @@ IconData categoryIcon(String key) => switch (key) {
   _ => Icons.medication_rounded,
 };
 
+/// Alerte de péremption courte, envoyée par le serveur pour un lot qui expire
+/// bientôt (null pour un produit normal).
+Map<String, dynamic>? nearExpiryOf(Map<String, dynamic> p) {
+  final n = p['near_expiry'];
+  return n is Map ? n.cast<String, dynamic>() : null;
+}
+
+/// Montre l'alerte avant l'achat. Renvoie true si le patient confirme.
+Future<bool> confirmNearExpiry(
+  BuildContext context,
+  String name,
+  Map<String, dynamic> notice,
+) async {
+  final ok = await showDialog<bool>(
+    context: context,
+    builder: (ctx) => AlertDialog(
+      icon: const Icon(
+        Icons.event_busy_rounded,
+        color: AppColors.warning,
+        size: 34,
+      ),
+      title: Text((notice['title'] ?? 'Péremption proche') as String),
+      content: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Text(
+            name,
+            textAlign: TextAlign.center,
+            style: const TextStyle(fontWeight: FontWeight.w800),
+          ),
+          const SizedBox(height: 8),
+          Text(
+            (notice['message'] ?? '') as String,
+            textAlign: TextAlign.center,
+          ),
+        ],
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.of(ctx).pop(false),
+          child: const Text('Annuler'),
+        ),
+        FilledButton(
+          style: FilledButton.styleFrom(backgroundColor: AppColors.warning),
+          onPressed: () => Navigator.of(ctx).pop(true),
+          child: const Text('Ajouter quand même'),
+        ),
+      ],
+    ),
+  );
+  return ok == true;
+}
+
 /// Ajoute un produit au panier et propose d'ouvrir le panier.
-void addToCart(
+/// Un lot à péremption courte demande d'abord une confirmation
+/// (sauf s'il est déjà au panier ou si `confirmed` est vrai).
+Future<void> addToCart(
   BuildContext context,
   Map<String, dynamic> p, {
   int quantity = 1,
-}) {
+  bool confirmed = false,
+}) async {
+  final stockId0 = p['stock_id'] as int?;
+  final notice = nearExpiryOf(p);
+  if (stockId0 != null &&
+      notice != null &&
+      !confirmed &&
+      CartScope.read(context).quantityOf(stockId0) == 0) {
+    if (!await confirmNearExpiry(context, p['name'] as String, notice)) return;
+    if (!context.mounted) return;
+  }
   final cart = CartScope.read(context);
   final stockId = p['stock_id'] as int?;
   if (stockId == null) return;

@@ -107,6 +107,13 @@ class _OfferCard extends StatelessWidget {
 
   Future<void> _reserve(BuildContext context) async {
     final ph = offer['pharmacy'] as Map<String, dynamic>;
+    final notice = nearExpiryOf(offer);
+    final inCart =
+        CartScope.read(context).quantityOf(offer['stock_id'] as int) > 0;
+    if (notice != null && !inCart) {
+      if (!await confirmNearExpiry(context, medName, notice)) return;
+      if (!context.mounted) return;
+    }
     final qty = await showModalBottomSheet<int>(
       context: context,
       builder: (_) => _QuantitySheet(
@@ -115,16 +122,22 @@ class _OfferCard extends StatelessWidget {
       ),
     );
     if (qty == null || !context.mounted) return;
-    addToCart(context, {
-      'stock_id': offer['stock_id'],
-      'name': medName,
-      'molecule': molecule,
-      'price': offer['price'],
-      'pharmacy_id': ph['id'],
-      'pharmacy': ph['name'],
-      'rx': rx,
-      'available': offer['available'],
-    }, quantity: qty);
+    addToCart(
+      context,
+      {
+        'stock_id': offer['stock_id'],
+        'name': medName,
+        'molecule': molecule,
+        'price': offer['price'],
+        'pharmacy_id': ph['id'],
+        'pharmacy': ph['name'],
+        'rx': rx,
+        'available': offer['available'],
+        'near_expiry': offer['near_expiry'],
+      },
+      quantity: qty,
+      confirmed: true,
+    );
   }
 
   @override
@@ -188,6 +201,36 @@ class _OfferCard extends StatelessWidget {
               ),
             ],
           ),
+          if (nearExpiryOf(offer) case final n?) ...[
+            const SizedBox(height: 10),
+            Container(
+              padding: const EdgeInsets.all(10),
+              decoration: BoxDecoration(
+                color: AppColors.warningSoft,
+                borderRadius: BorderRadius.circular(12),
+              ),
+              child: Row(
+                children: [
+                  const Icon(
+                    Icons.event_busy_rounded,
+                    color: AppColors.warning,
+                    size: 20,
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Text(
+                      'Expire le ${n['expiry']}',
+                      style: const TextStyle(
+                        color: AppColors.warning,
+                        fontWeight: FontWeight.w700,
+                        fontSize: 13,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
           const SizedBox(height: 10),
           FilledButton.icon(
             onPressed: () => _reserve(context),
