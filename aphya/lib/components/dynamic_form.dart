@@ -3,6 +3,8 @@ import 'package:flutter/material.dart';
 
 import '../api/api_client.dart';
 import '../utils/app_colors.dart';
+import 'aphya_logo.dart';
+import 'auth_widgets.dart';
 
 /// Champ décrit par le serveur (mêmes formulaires que le site).
 class FieldSpec {
@@ -408,7 +410,7 @@ class _ServerFormViewState extends State<ServerFormView> {
       body: _fields == null
           ? Center(
               child: _error == null
-                  ? const CircularProgressIndicator()
+                  ? const AphyaLoader()
                   : Padding(
                       padding: const EdgeInsets.all(24),
                       child: Text(_error!, textAlign: TextAlign.center),
@@ -448,18 +450,5 @@ class ErrorBox extends StatelessWidget {
   final String text;
 
   @override
-  Widget build(BuildContext context) => Container(
-    padding: const EdgeInsets.all(12),
-    decoration: BoxDecoration(
-      color: AppColors.dangerSoft,
-      borderRadius: BorderRadius.circular(12),
-    ),
-    child: Text(
-      text,
-      style: const TextStyle(
-        color: AppColors.dangerText,
-        fontWeight: FontWeight.w600,
-      ),
-    ),
-  );
+  Widget build(BuildContext context) => NoticeBox(text);
 }

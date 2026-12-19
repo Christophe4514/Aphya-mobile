@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../api/api_client.dart';
 import '../../api/session.dart';
+import '../../components/aphya_logo.dart';
 import '../../components/dynamic_form.dart';
 import '../../components/ui.dart';
 import '../../utils/app_colors.dart';
@@ -502,7 +503,7 @@ class _CycleDayViewState extends State<CycleDayView> {
     return Scaffold(
       appBar: AppBar(title: Text('Journée du ${p[2]}/${p[1]}')),
       body: _log == null
-          ? Center(child: _error == null ? const CircularProgressIndicator() : Text(_error!))
+          ? Center(child: _error == null ? const AphyaLoader() : Text(_error!))
           : ListView(
               padding: const EdgeInsets.fromLTRB(16, 4, 16, 32),
               children: [

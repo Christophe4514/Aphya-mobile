@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 
-import '../utils/app_colors.dart';
+import '../components/app_nav.dart';
 import 'bot/bot_view.dart';
 import 'core/dossier_view.dart';
 import 'find/find_view.dart';
@@ -20,12 +20,28 @@ class _MainShellState extends State<MainShell> {
   final _query = ValueNotifier<String>('');
   int _index = 0;
 
-  static const _tabs = [
-    (Icons.home_outlined, Icons.home_rounded, 'Accueil'),
-    (Icons.folder_open_outlined, Icons.folder_open_rounded, 'Aphya Core'),
-    (Icons.medication_outlined, Icons.medication_rounded, 'AphyaPharma'),
-    (Icons.map_outlined, Icons.map_rounded, 'Aphya Find'),
-    (Icons.smart_toy_outlined, Icons.smart_toy_rounded, 'Aphya Bot'),
+  static const List<NavItem> _tabs = [
+    (icon: Icons.home_outlined, selected: Icons.home_rounded, label: 'Accueil'),
+    (
+      icon: Icons.folder_open_outlined,
+      selected: Icons.folder_open_rounded,
+      label: 'Aphya Core',
+    ),
+    (
+      icon: Icons.medication_outlined,
+      selected: Icons.medication_rounded,
+      label: 'AphyaPharma',
+    ),
+    (
+      icon: Icons.map_outlined,
+      selected: Icons.map_rounded,
+      label: 'Aphya Find',
+    ),
+    (
+      icon: Icons.smart_toy_outlined,
+      selected: Icons.smart_toy_rounded,
+      label: 'Aphya Bot',
+    ),
   ];
 
   @override
@@ -41,56 +57,27 @@ class _MainShellState extends State<MainShell> {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      body: IndexedStack(
-        index: _index,
-        children: [
-          HomeView(onOpenTab: _open),
-          const DossierView(),
-          PharmaView(query: _query),
-          const FindView(),
-          const BotView(),
-        ],
-      ),
-      bottomNavigationBar: NavigationBarTheme(
-        data: NavigationBarThemeData(
-          backgroundColor: AppColors.surface,
-          indicatorColor: AppColors.primarySoft,
-          height: 66,
-          labelTextStyle: WidgetStateProperty.resolveWith(
-            (states) => TextStyle(
-              fontSize: 11,
-              fontWeight: FontWeight.w700,
-              color: states.contains(WidgetState.selected)
-                  ? AppColors.primary
-                  : AppColors.textSecondary,
-            ),
-          ),
-          iconTheme: WidgetStateProperty.resolveWith(
-            (states) => IconThemeData(
-              color: states.contains(WidgetState.selected)
-                  ? AppColors.primary
-                  : AppColors.textSecondary,
-            ),
-          ),
+    return PopScope(
+      // Le bouton retour ramène d'abord à l'accueil.
+      canPop: _index == 0,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop) setState(() => _index = 0);
+      },
+      child: Scaffold(
+        body: FadeIndexedStack(
+          index: _index,
+          children: [
+            HomeView(onOpenTab: _open),
+            const DossierView(),
+            PharmaView(query: _query),
+            const FindView(),
+            const BotView(),
+          ],
         ),
-        child: DecoratedBox(
-          decoration: const BoxDecoration(
-            border: Border(top: BorderSide(color: AppColors.border)),
-          ),
-          child: NavigationBar(
-            selectedIndex: _index,
-            onDestinationSelected: (i) => setState(() => _index = i),
-            labelBehavior: NavigationDestinationLabelBehavior.alwaysShow,
-            destinations: [
-              for (final (icon, selected, label) in _tabs)
-                NavigationDestination(
-                  icon: Icon(icon),
-                  selectedIcon: Icon(selected),
-                  label: label,
-                ),
-            ],
-          ),
+        bottomNavigationBar: AppNavigationBar(
+          items: _tabs,
+          index: _index,
+          onChanged: (i) => setState(() => _index = i),
         ),
       ),
     );

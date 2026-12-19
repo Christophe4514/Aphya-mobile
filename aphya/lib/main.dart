@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:responsive_framework/responsive_framework.dart';
 
 import 'api/session.dart';
@@ -30,6 +31,10 @@ class AphyaApp extends StatelessWidget {
         title: 'APHYA',
         debugShowCheckedModeBanner: false,
         theme: AppTheme.light,
+        // Toute l'application en français (calendriers, boutons système…).
+        locale: const Locale('fr'),
+        supportedLocales: const [Locale('fr')],
+        localizationsDelegates: GlobalMaterialLocalizations.delegates,
         builder: (context, child) => ResponsiveBreakpoints.builder(
           breakpoints: AppResponsive.breakpoints,
           child: child!,
@@ -41,24 +46,60 @@ class AphyaApp extends StatelessWidget {
 }
 
 /// Choisit l'écran selon la session : connexion, espace patient ou espace professionnel.
-class _Gate extends StatelessWidget {
+/// Au lancement, l'écran de démarrage animé reste au moins le temps d'un battement.
+class _Gate extends StatefulWidget {
   const _Gate();
+
+  @override
+  State<_Gate> createState() => _GateState();
+}
+
+class _GateState extends State<_Gate> {
+  static const _minSplash = Duration(milliseconds: 1500);
+  bool _splashDone = false;
+
+  @override
+  void initState() {
+    super.initState();
+    Future.delayed(_minSplash, () {
+      if (mounted) setState(() => _splashDone = true);
+    });
+  }
 
   @override
   Widget build(BuildContext context) {
     final session = SessionScope.of(context);
-    if (session.isRestoring) {
-      return const Scaffold(body: Center(child: AphyaLogo(size: 34)));
-    }
     final user = session.user;
-    if (user == null) return const LoginView();
-    return switch (user.role) {
-      UserRole.patient => const MainShell(),
-      UserRole.doctor || UserRole.pharmacy when !user.isApproved =>
-        const OnboardingView(),
-      UserRole.doctor => const DoctorShell(),
-      UserRole.pharmacy => const PharmacyShell(),
-      UserRole.bloodBank || UserRole.emergency => const ProHomeView(),
-    };
+    final Widget page;
+    if (session.isRestoring || !_splashDone) {
+      page = const AphyaSplash(key: ValueKey('splash'));
+    } else if (user == null) {
+      page = const LoginView(key: ValueKey('login'));
+    } else {
+      page = KeyedSubtree(
+        key: ValueKey('home-${user.role.code}-${user.isApproved}'),
+        child: switch (user.role) {
+          UserRole.patient => const MainShell(),
+          UserRole.doctor ||
+          UserRole.pharmacy when !user.isApproved => const OnboardingView(),
+          UserRole.doctor => const DoctorShell(),
+          UserRole.pharmacy => const PharmacyShell(),
+          UserRole.bloodBank || UserRole.emergency => const ProHomeView(),
+        },
+      );
+    }
+    return AnimatedSwitcher(
+      duration: const Duration(milliseconds: 450),
+      switchInCurve: Curves.easeOutCubic,
+      switchOutCurve: Curves.easeInCubic,
+      transitionBuilder: (child, animation) => FadeTransition(
+        opacity: animation,
+        child: ScaleTransition(
+          scale: Tween(begin: 0.98, end: 1.0).animate(animation),
+          child: child,
+        ),
+      ),
+      child: page,
+    );
   }
 }

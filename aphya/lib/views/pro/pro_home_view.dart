@@ -144,29 +144,9 @@ class ProHomeView extends StatelessWidget {
                             for (final s in stats)
                               SizedBox(
                                 width: w,
-                                child: AppCard(
-                                  child: Column(
-                                    crossAxisAlignment:
-                                        CrossAxisAlignment.start,
-                                    children: [
-                                      Text(
-                                        '${s['value']}',
-                                        style: const TextStyle(
-                                          fontFamily: AppTheme.titleFont,
-                                          fontSize: 24,
-                                          fontWeight: FontWeight.w800,
-                                        ),
-                                      ),
-                                      const SizedBox(height: 2),
-                                      Text(
-                                        s['label'] as String,
-                                        style: const TextStyle(
-                                          color: AppColors.textSecondary,
-                                          fontSize: 12.5,
-                                        ),
-                                      ),
-                                    ],
-                                  ),
+                                child: StatTile(
+                                  label: s['label'] as String,
+                                  value: s['value'] as Object,
                                 ),
                               ),
                           ],

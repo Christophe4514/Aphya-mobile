@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../api/api_client.dart';
 import '../utils/app_colors.dart';
 import '../utils/app_theme.dart';
+import 'aphya_logo.dart';
 
 /// Petit titre en capitales bleues, en texte simple (sans cadre), comme sur le site.
 class Eyebrow extends StatelessWidget {
@@ -73,19 +74,31 @@ class AppCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final radius = BorderRadius.circular(18);
-    return Material(
-      color: color ?? AppColors.surface,
-      borderRadius: radius,
-      child: InkWell(
-        onTap: onTap,
+    return DecoratedBox(
+      decoration: BoxDecoration(
         borderRadius: radius,
-        child: Container(
-          padding: padding,
-          decoration: BoxDecoration(
-            borderRadius: radius,
-            border: Border.all(color: borderColor ?? AppColors.border),
+        boxShadow: [
+          BoxShadow(
+            color: AppColors.navy.withValues(alpha: 0.045),
+            blurRadius: 14,
+            offset: const Offset(0, 4),
           ),
-          child: child,
+        ],
+      ),
+      child: Material(
+        color: color ?? AppColors.surface,
+        borderRadius: radius,
+        child: InkWell(
+          onTap: onTap,
+          borderRadius: radius,
+          child: Container(
+            padding: padding,
+            decoration: BoxDecoration(
+              borderRadius: radius,
+              border: Border.all(color: borderColor ?? AppColors.border),
+            ),
+            child: child,
+          ),
         ),
       ),
     );
@@ -117,6 +130,77 @@ class IconTile extends StatelessWidget {
     ),
     child: Icon(icon, color: color, size: size * 0.5),
   );
+}
+
+/// Chiffre clé d'un tableau de bord : pastille d'icône, valeur et libellé.
+/// La couleur suit le sens du chiffre (alerte en rouge/orange quand il n'est pas nul).
+class StatTile extends StatelessWidget {
+  const StatTile({super.key, required this.label, required this.value});
+
+  final String label;
+  final Object value;
+
+  static const _byLabel = <String, (IconData, Color?)>{
+    'Ordonnances': (Icons.description_rounded, null),
+    'Patients suivis': (Icons.groups_rounded, null),
+    'Messages non lus': (Icons.forum_rounded, null),
+    'Commandes à traiter': (Icons.shopping_bag_rounded, null),
+    'Stock faible': (Icons.inventory_2_rounded, AppColors.warning),
+    'Lots périmés': (Icons.event_busy_rounded, AppColors.danger),
+    'Ventes du jour (CDF)': (Icons.payments_rounded, AppColors.success),
+    'Poches en stock': (Icons.bloodtype_rounded, AppColors.danger),
+    'Groupes épuisés': (Icons.warning_amber_rounded, AppColors.warning),
+    'Disponibilité': (Icons.circle_rounded, AppColors.success),
+    'Interventions en cours': (Icons.emergency_rounded, AppColors.danger),
+  };
+
+  @override
+  Widget build(BuildContext context) {
+    final (icon, tone) = _byLabel[label] ?? (Icons.insights_rounded, null);
+    final zero = value == 0 || value == '0';
+    // Une alerte à zéro reste neutre : rien d'inquiétant.
+    final color = (tone == null || (zero && tone != AppColors.success))
+        ? AppColors.primary
+        : tone;
+    return AppCard(
+      padding: const EdgeInsets.fromLTRB(14, 14, 14, 14),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          IconTile(
+            icon,
+            size: 36,
+            color: color,
+            background: color.withValues(alpha: 0.1),
+          ),
+          const SizedBox(height: 12),
+          FittedBox(
+            fit: BoxFit.scaleDown,
+            alignment: Alignment.centerLeft,
+            child: Text(
+              '$value',
+              style: const TextStyle(
+                fontFamily: AppTheme.titleFont,
+                fontSize: 24,
+                fontWeight: FontWeight.w800,
+                height: 1.1,
+              ),
+            ),
+          ),
+          const SizedBox(height: 2),
+          Text(
+            label,
+            maxLines: 2,
+            style: const TextStyle(
+              color: AppColors.textSecondary,
+              fontSize: 12.5,
+              fontWeight: FontWeight.w600,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
 }
 
 /// Statut en texte avec un point de couleur (pas de pastille).
@@ -270,38 +354,69 @@ class ApiLoaderState extends State<ApiLoader> {
 
   @override
   Widget build(BuildContext context) {
+    final Widget child;
     if (_data == null && _error == null) {
-      return const Center(child: CircularProgressIndicator());
-    }
-    if (_data == null) {
-      return Center(
+      child = const Center(key: ValueKey('loading'), child: AphyaLoader());
+    } else if (_data == null) {
+      child = Center(
+        key: const ValueKey('error'),
         child: Padding(
-          padding: const EdgeInsets.all(24),
+          padding: const EdgeInsets.all(28),
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              const Icon(
+              const IconTile(
                 Icons.wifi_off_rounded,
-                size: 36,
-                color: AppColors.textHint,
+                size: 60,
+                color: AppColors.textSecondary,
+                background: AppColors.surfaceMuted,
               ),
-              const SizedBox(height: 12),
+              const SizedBox(height: 16),
+              const Text(
+                'Connexion impossible',
+                style: TextStyle(
+                  fontFamily: AppTheme.titleFont,
+                  fontSize: 18,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+              const SizedBox(height: 6),
               Text(
                 _error!,
                 textAlign: TextAlign.center,
-                style: const TextStyle(color: AppColors.textSecondary),
+                style: const TextStyle(
+                  color: AppColors.textSecondary,
+                  height: 1.45,
+                ),
               ),
-              const SizedBox(height: 16),
-              OutlinedButton(onPressed: reload, child: const Text('Réessayer')),
+              const SizedBox(height: 18),
+              FilledButton.icon(
+                onPressed: _retry,
+                icon: const Icon(Icons.refresh_rounded, size: 20),
+                label: const Text('Réessayer'),
+              ),
             ],
           ),
         ),
       );
+    } else {
+      child = RefreshIndicator(
+        key: const ValueKey('data'),
+        color: AppColors.primary,
+        onRefresh: reload,
+        child: widget.builder(context, _data!, reload),
+      );
     }
-    return RefreshIndicator(
-      onRefresh: reload,
-      child: widget.builder(context, _data!, reload),
+    return AnimatedSwitcher(
+      duration: const Duration(milliseconds: 280),
+      switchInCurve: Curves.easeOutCubic,
+      child: child,
     );
+  }
+
+  void _retry() {
+    setState(() => _error = null);
+    reload();
   }
 }
 

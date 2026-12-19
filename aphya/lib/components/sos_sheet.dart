@@ -4,6 +4,7 @@ import 'package:url_launcher/url_launcher.dart';
 import '../api/session.dart';
 import '../utils/app_colors.dart';
 import '../utils/app_theme.dart';
+import 'aphya_logo.dart';
 import 'ui.dart';
 
 /// Urgence : Pass santé (groupe sanguin, allergies) à montrer aux secours
@@ -21,7 +22,7 @@ Future<void> showSosSheet(BuildContext context) {
         if (!snap.hasData && !snap.hasError) {
           return const SizedBox(
             height: 220,
-            child: Center(child: CircularProgressIndicator()),
+            child: Center(child: AphyaLoader()),
           );
         }
         final e =

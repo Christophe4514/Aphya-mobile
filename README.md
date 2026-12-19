@@ -37,3 +37,14 @@ Les tests utilisent un faux serveur : `flutter test`.
   code, stock et lots.
 - Urgences : profil du service et disponibilité.
 - Médecin ou pharmacie pas encore validé : dossier d'agrément et clé d'activation.
+
+## Identité visuelle
+
+- Icône de l'application et écran de démarrage (Android, iOS) : cœur et pouls blancs
+  sur le bleu APHYA. Pour les régénérer : `cd aphya && python3 tool/generate_icons.py .`
+  (Pillow requis).
+- Au lancement, le cœur bat et le pouls se trace ; le même cœur animé remplace les
+  roues de chargement dans toute l'application.
+- Connexion : choix « Patient / Professionnel », numéro +243 ou e-mail.
+  Inscription patient en trois étapes, code à six chiffres validé automatiquement.
+- Application entièrement en français (calendriers compris).

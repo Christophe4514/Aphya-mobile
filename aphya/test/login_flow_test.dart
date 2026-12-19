@@ -33,7 +33,8 @@ MockClient fakeServer(List<Map<String, dynamic>> logins) {
       }
       if (body['role'] != 'patient') {
         return json({
-          'detail': 'Ce compte est un compte « Patient ». Choisissez ce profil.',
+          'detail':
+              'Ce compte est un compte « Patient ». Choisissez ce profil.',
         }, 403);
       }
       return json({
@@ -131,6 +132,7 @@ void main() {
     );
     expect(phone.controller.text, '81 000 99 99');
 
+    await tapVisible(tester, find.text('Professionnel'));
     await tapVisible(tester, find.text('Médecin'));
     await tester.enterText(password, 'Bon#2026');
     await tapVisible(tester, find.text('Se connecter'));
@@ -140,9 +142,7 @@ void main() {
     expect(find.textContaining('compte « Patient »'), findsOneWidget);
   });
 
-  testWidgets('une connexion réussie ouvre l\'accueil patient', (
-    tester,
-  ) async {
+  testWidgets('une connexion réussie ouvre l\'accueil patient', (tester) async {
     await pumpApp(tester);
     await tester.enterText(field('phone'), '810009999');
     await tester.enterText(password, 'Faux');
@@ -175,12 +175,13 @@ void main() {
     await tapVisible(tester, find.text('Se connecter'));
     expect(find.text('Code de connexion'), findsWidgets);
 
+    // Le code est validé tout seul au 6e chiffre.
     await tester.enterText(field('code'), '000000');
-    await tapVisible(tester, find.text('Valider'));
+    await tester.pumpAndSettle();
     expect(find.text('Code incorrect.'), findsOneWidget);
 
     await tester.enterText(field('code'), '123456');
-    await tapVisible(tester, find.text('Valider'));
+    await tester.pumpAndSettle();
     expect(logins.last['challenge'], 'signed-challenge');
     expect(find.text('Bonjour, Marie'), findsOneWidget);
   });

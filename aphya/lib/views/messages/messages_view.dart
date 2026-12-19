@@ -4,6 +4,8 @@ import 'package:flutter/material.dart';
 
 import '../../api/api_client.dart';
 import '../../api/session.dart';
+import '../../components/aphya_logo.dart';
+import '../../components/pro_shell.dart';
 import '../../components/ui.dart';
 import '../../utils/app_colors.dart';
 
@@ -23,12 +25,10 @@ class MessagesView extends StatelessWidget {
       builder: (context, data, reload) {
         final items = listOf(data['items']);
         return ListView(
-          padding: const EdgeInsets.fromLTRB(16, 12, 16, 32),
+          padding: EdgeInsets.fromLTRB(16, embedded ? 0 : 12, 16, 32),
           children: [
-            if (embedded) ...[
-              const Text('Messages', style: TextStyle(fontSize: 24, fontWeight: FontWeight.w800)),
-              const SizedBox(height: 12),
-            ],
+            if (embedded)
+              const TabHeader('Messages', eyebrow: 'Messagerie', padded: false),
             if (items.isEmpty)
               const EmptyState(
                 icon: Icons.forum_outlined,
@@ -163,7 +163,7 @@ class _ThreadViewState extends State<ThreadView> {
         children: [
           Expanded(
             child: _items == null
-                ? Center(child: _error == null ? const CircularProgressIndicator() : Text(_error!))
+                ? Center(child: _error == null ? const AphyaLoader() : Text(_error!))
                 : _items!.isEmpty
                 ? const Center(
                     child: Padding(

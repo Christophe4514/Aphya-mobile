@@ -52,7 +52,7 @@ class _PharmacyOrdersViewState extends State<PharmacyOrdersView> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        const TabHeader('Commandes'),
+        const TabHeader('Commandes', eyebrow: 'Espace pharmacie'),
         Padding(
           padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
           child: SegmentedButton<String>(
@@ -236,6 +236,7 @@ class _PosViewState extends State<PosView> {
           children: [
             TabHeader(
               'Caisse',
+              eyebrow: 'Espace pharmacie',
               trailing: TextButton.icon(
                 onPressed: () => Navigator.of(context).push(
                   MaterialPageRoute(builder: (_) => const PrescriptionCounterView()),
@@ -523,6 +524,7 @@ class _StockViewState extends State<StockView> {
           children: [
             TabHeader(
               'Stock et lots',
+              eyebrow: 'Espace pharmacie',
               trailing: TextButton.icon(
                 onPressed: catalog.isEmpty ? null : () => _edit(null, catalog),
                 icon: const Icon(Icons.add),
@@ -540,24 +542,29 @@ class _StockViewState extends State<StockView> {
               },
             ),
             const SizedBox(height: 8),
-            Wrap(
-              spacing: 8,
-              children: [
-                for (final (value, label) in const [
-                  ('', 'Tous'),
-                  ('low', 'Stock faible'),
-                  ('expiring', 'Périment sous 90 j'),
-                  ('expired', 'Périmés'),
-                ])
-                  ChoiceChip(
-                    label: Text(label),
-                    selected: _filter == value,
-                    onSelected: (_) {
-                      setState(() => _filter = value);
-                      reload();
-                    },
-                  ),
-              ],
+            // Filtres sur une seule ligne qui défile.
+            SingleChildScrollView(
+              scrollDirection: Axis.horizontal,
+              clipBehavior: Clip.none,
+              child: Row(
+                spacing: 8,
+                children: [
+                  for (final (value, label) in const [
+                    ('', 'Tous'),
+                    ('low', 'Stock faible'),
+                    ('expiring', 'Périment sous 90 j'),
+                    ('expired', 'Périmés'),
+                  ])
+                    ChoiceChip(
+                      label: Text(label),
+                      selected: _filter == value,
+                      onSelected: (_) {
+                        setState(() => _filter = value);
+                        reload();
+                      },
+                    ),
+                ],
+              ),
             ),
             const SizedBox(height: 10),
             if (items.isEmpty) const EmptyState(icon: Icons.inventory_2_outlined, title: 'Aucun lot'),

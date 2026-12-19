@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 
 import '../../api/api_client.dart';
 import '../../api/session.dart';
+import '../../components/aphya_logo.dart';
 import '../../components/dynamic_form.dart';
 import '../../components/pro_shell.dart';
 import '../../components/ui.dart';
@@ -98,7 +99,7 @@ class _DoctorPrescriptionsViewState extends State<DoctorPrescriptionsView> {
           return ListView(
             padding: const EdgeInsets.fromLTRB(16, 0, 16, 96),
             children: [
-              const TabHeader('Ordonnances'),
+              const TabHeader('Ordonnances', eyebrow: 'Espace médecin', padded: false),
               if (items.isEmpty)
                 const EmptyState(
                   icon: Icons.description_outlined,
@@ -175,7 +176,7 @@ class _DoctorPatientsViewState extends State<DoctorPatientsView> {
     final api = SessionScope.of(context).api;
     return Column(
       children: [
-        const TabHeader('Mes patients'),
+        const TabHeader('Mes patients', eyebrow: 'Espace médecin'),
         Padding(
           padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
           child: TextField(
@@ -592,7 +593,7 @@ class _NewPrescriptionViewState extends State<NewPrescriptionView> {
     return Scaffold(
       appBar: AppBar(title: const Text('Nouvelle ordonnance')),
       body: _meta == null
-          ? Center(child: _error == null ? const CircularProgressIndicator() : Text(_error!))
+          ? Center(child: _error == null ? const AphyaLoader() : Text(_error!))
           : ListView(
               padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
               children: [
