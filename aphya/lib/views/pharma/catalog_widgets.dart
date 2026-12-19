@@ -60,6 +60,7 @@ Future<bool> confirmNearExpiry(
           ),
         ],
       ),
+      actionsAlignment: MainAxisAlignment.spaceBetween,
       actions: [
         TextButton(
           onPressed: () => Navigator.of(ctx).pop(false),
@@ -68,7 +69,7 @@ Future<bool> confirmNearExpiry(
         FilledButton(
           style: FilledButton.styleFrom(backgroundColor: AppColors.warning),
           onPressed: () => Navigator.of(ctx).pop(true),
-          child: const Text('Ajouter quand même'),
+          child: const Text('Ajouter'),
         ),
       ],
     ),

@@ -2,6 +2,8 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 
+import '../../components/lot_info.dart';
+
 import '../../api/api_client.dart';
 import '../../api/session.dart';
 import '../../components/dynamic_form.dart';
@@ -337,12 +339,23 @@ class _PosViewState extends State<PosView> {
                     s['name'] as String,
                     style: const TextStyle(fontWeight: FontWeight.w700),
                   ),
-                  subtitle: Text(
-                    [
-                      s['price_label'],
-                      '${s['quantity']} en stock',
-                      if (s['requires_prescription'] == true) 'sur ordonnance',
-                    ].join(' · '),
+                  subtitle: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        [
+                          s['price_label'],
+                          '${s['quantity']} en stock',
+                          if (s['requires_prescription'] == true)
+                            'sur ordonnance',
+                        ].join(' · '),
+                      ),
+                      LotInfo(
+                        s['lot'] as Map<String, dynamic>?,
+                        forPatient: false,
+                        warn: s['expiring'] == true,
+                      ),
+                    ],
                   ),
                   trailing: Row(
                     mainAxisSize: MainAxisSize.min,
@@ -747,17 +760,16 @@ class _StockViewState extends State<StockView> {
                     ),
                     const SizedBox(height: 4),
                     Text(
-                      [
-                        '${s['quantity']} unités',
-                        if ((s['batch'] as String).isNotEmpty)
-                          'lot ${s['batch']}',
-                        if ((s['expiry_label'] as String).isNotEmpty)
-                          'péremption ${s['expiry_label']}',
-                      ].join(' · '),
+                      '${s['quantity']} unités',
                       style: const TextStyle(
                         color: AppColors.textSecondary,
                         fontSize: 12.5,
                       ),
+                    ),
+                    LotInfo(
+                      s['lot'] as Map<String, dynamic>?,
+                      forPatient: false,
+                      warn: s['expiring'] == true || s['expired'] == true,
                     ),
                     const SizedBox(height: 6),
                     Wrap(
@@ -820,10 +832,14 @@ class _LotViewState extends State<LotView> {
   late final _batch = TextEditingController(
     text: (widget.lot?['batch'] ?? '') as String,
   );
+  late final _license = TextEditingController(
+    text: (widget.lot?['manufacturing_license'] ?? '') as String,
+  );
   late final _threshold = TextEditingController(
     text: '${widget.lot?['threshold'] ?? 10}',
   );
   late String _expiry = (widget.lot?['expiry'] ?? '') as String;
+  late String _made = (widget.lot?['manufacturing_date'] ?? '') as String;
   late bool _active = (widget.lot?['is_active'] ?? true) as bool;
   int? _medication;
   String? _error;
@@ -833,13 +849,40 @@ class _LotViewState extends State<LotView> {
 
   @override
   void dispose() {
-    for (final c in [_qty, _price, _batch, _threshold]) {
+    for (final c in [_qty, _price, _batch, _license, _threshold]) {
       c.dispose();
     }
     super.dispose();
   }
 
+  /// Même règle que le serveur (users/lot_rules.py) : vérifiée avant l'envoi.
+  String? _lotProblem() {
+    final missing = [
+      if (_license.text.trim().length < 2) 'licence de fabrication',
+      if (_batch.text.trim().length < 2) 'n° de lot',
+      if (_made.isEmpty) 'date de fabrication',
+      if (_expiry.isEmpty) "date d'expiration",
+    ];
+    if (missing.isNotEmpty) return 'À renseigner : ${missing.join(', ')}.';
+    final today = DateUtils.dateOnly(DateTime.now());
+    final made = DateTime.parse(_made);
+    final expiry = DateTime.parse(_expiry);
+    if (made.isAfter(today))
+      return 'La date de fabrication ne peut pas être dans le futur.';
+    if (!expiry.isAfter(made))
+      return "La date d'expiration doit être après la fabrication.";
+    if (!expiry.isAfter(today)) {
+      return "Ce lot est périmé (ou périme aujourd'hui) : il ne peut pas entrer en stock.";
+    }
+    return null;
+  }
+
   Future<void> _save() async {
+    final problem = _lotProblem();
+    if (problem != null) {
+      setState(() => _error = problem);
+      return;
+    }
     setState(() {
       _busy = true;
       _error = null;
@@ -851,15 +894,19 @@ class _LotViewState extends State<LotView> {
               'medication_id': _medication,
               'quantity': _qty.text,
               'price': _price.text,
-              'batch_number': _batch.text,
+              'manufacturing_license': _license.text.trim(),
+              'batch_number': _batch.text.trim(),
+              'manufacturing_date': _made,
               'expiry_date': _expiry,
               'low_stock_threshold': _threshold.text,
             })
           : await api.post('pharmacy/stock/${widget.lot!['id']}/', {
               'quantity': _qty.text,
               'price': _price.text,
-              'batch_number': _batch.text,
-              if (_expiry.isNotEmpty) 'expiry_date': _expiry,
+              'manufacturing_license': _license.text.trim(),
+              'batch_number': _batch.text.trim(),
+              'manufacturing_date': _made,
+              'expiry_date': _expiry,
               'low_stock_threshold': _threshold.text,
               'is_active': _active,
             });
@@ -875,7 +922,6 @@ class _LotViewState extends State<LotView> {
 
   @override
   Widget build(BuildContext context) {
-    final parts = _expiry.split('-');
     return Scaffold(
       appBar: AppBar(
         title: Text(_isNew ? 'Entrée de stock' : widget.lot!['name'] as String),
@@ -915,39 +961,44 @@ class _LotViewState extends State<LotView> {
             decoration: const InputDecoration(labelText: 'Prix de vente (CDF)'),
           ),
           const SizedBox(height: 12),
+          const _LotHeader(),
           TextField(
-            controller: _batch,
-            decoration: const InputDecoration(labelText: 'Numéro de lot'),
+            controller: _license,
+            textCapitalization: TextCapitalization.characters,
+            decoration: const InputDecoration(
+              labelText: 'N° de licence de fabrication',
+              hintText: 'Ex. : AMM 1234/MSP',
+            ),
           ),
           const SizedBox(height: 12),
-          InkWell(
-            onTap: () async {
-              final now = DateTime.now();
-              final picked = await showDatePicker(
-                context: context,
-                firstDate: _isNew ? now : DateTime(now.year - 3),
-                lastDate: DateTime(now.year + 10),
-                initialDate: _expiry.isEmpty
-                    ? now
-                    : DateTime.tryParse(_expiry) ?? now,
-              );
-              if (picked != null) {
-                setState(
-                  () => _expiry =
-                      '${picked.year}-${picked.month.toString().padLeft(2, '0')}-${picked.day.toString().padLeft(2, '0')}',
-                );
-              }
-            },
-            child: InputDecorator(
-              decoration: const InputDecoration(
-                labelText: 'Date de péremption',
+          TextField(
+            controller: _batch,
+            textCapitalization: TextCapitalization.characters,
+            decoration: const InputDecoration(labelText: 'N° de lot'),
+          ),
+          const SizedBox(height: 12),
+          Row(
+            children: [
+              Expanded(
+                child: _DateField(
+                  label: 'Fabrication',
+                  value: _made,
+                  first: DateTime(DateTime.now().year - 10),
+                  last: DateTime.now(),
+                  onPicked: (v) => setState(() => _made = v),
+                ),
               ),
-              child: Text(
-                _expiry.isEmpty
-                    ? 'Choisir'
-                    : '${parts[2]}/${parts[1]}/${parts[0]}',
+              const SizedBox(width: 12),
+              Expanded(
+                child: _DateField(
+                  label: 'Expiration',
+                  value: _expiry,
+                  first: DateTime.now().add(const Duration(days: 1)),
+                  last: DateTime(DateTime.now().year + 10),
+                  onPicked: (v) => setState(() => _expiry = v),
+                ),
               ),
-            ),
+            ],
           ),
           const SizedBox(height: 12),
           TextField(
@@ -962,7 +1013,7 @@ class _LotViewState extends State<LotView> {
               contentPadding: EdgeInsets.zero,
               title: const Text('En vente'),
               subtitle: const Text(
-                'Un lot périmé ou sans prix reste retiré de la vente.',
+                'Un lot périmé, sans prix ou aux infos incomplètes reste retiré de la vente.',
               ),
               value: _active,
               onChanged: (v) => setState(() => _active = v),
@@ -977,6 +1028,76 @@ class _LotViewState extends State<LotView> {
             child: Text(_busy ? 'Enregistrement…' : 'Enregistrer'),
           ),
         ],
+      ),
+    );
+  }
+}
+
+class _LotHeader extends StatelessWidget {
+  const _LotHeader();
+
+  @override
+  Widget build(BuildContext context) => const Padding(
+    padding: EdgeInsets.only(top: 8, bottom: 10),
+    child: Row(
+      children: [
+        Icon(Icons.qr_code_2_rounded, color: AppColors.primary, size: 20),
+        SizedBox(width: 8),
+        Text(
+          'Lot (obligatoire)',
+          style: TextStyle(fontWeight: FontWeight.w800, fontSize: 15),
+        ),
+      ],
+    ),
+  );
+}
+
+/// Champ date (AAAA-MM-JJ envoyé au serveur, JJ/MM/AAAA affiché).
+class _DateField extends StatelessWidget {
+  const _DateField({
+    required this.label,
+    required this.value,
+    required this.first,
+    required this.last,
+    required this.onPicked,
+  });
+
+  final String label;
+  final String value;
+  final DateTime first;
+  final DateTime last;
+  final ValueChanged<String> onPicked;
+
+  @override
+  Widget build(BuildContext context) {
+    final current = DateTime.tryParse(value);
+    return InkWell(
+      onTap: () async {
+        var initial = current ?? (last.isBefore(DateTime.now()) ? last : first);
+        if (initial.isBefore(first)) initial = first;
+        if (initial.isAfter(last)) initial = last;
+        final picked = await showDatePicker(
+          context: context,
+          firstDate: first,
+          lastDate: last,
+          initialDate: initial,
+        );
+        if (picked != null) {
+          onPicked(
+            '${picked.year}-${picked.month.toString().padLeft(2, '0')}-${picked.day.toString().padLeft(2, '0')}',
+          );
+        }
+      },
+      child: InputDecorator(
+        decoration: InputDecoration(
+          labelText: label,
+          suffixIcon: const Icon(Icons.event_rounded, size: 20),
+        ),
+        child: Text(
+          current == null
+              ? 'Choisir'
+              : '${current.day.toString().padLeft(2, '0')}/${current.month.toString().padLeft(2, '0')}/${current.year}',
+        ),
       ),
     );
   }

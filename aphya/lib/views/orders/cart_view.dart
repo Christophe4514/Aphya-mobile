@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import '../../components/lot_info.dart';
+
 import '../../api/api_client.dart';
 import '../../api/cart.dart';
 import '../../api/session.dart';
@@ -9,6 +11,7 @@ import '../../components/ui.dart';
 import '../../utils/app_colors.dart';
 import '../../utils/app_theme.dart';
 import '../main_shell.dart';
+import '../pharma/catalog_widgets.dart';
 import 'orders_view.dart';
 
 /// Mon panier, comme sur le site : un panier par pharmacie, quantités,
@@ -65,14 +68,35 @@ class _CartViewState extends State<CartView> {
     }
   }
 
-  Future<void> _reserve(int pharmacyId, {bool confirm = false}) async {
+  /// Lignes de cette pharmacie à péremption proche (d'après le serveur).
+  List<String> _nearExpiry(int pharmacyId) => [
+    for (final l
+        in CartScope.read(context).byPharmacy[pharmacyId] ?? const <CartLine>[])
+      if (nearExpiryOf(_server[l.stockId] ?? const {}) case final n?)
+        '${l.name} : expire le ${n['expiry']}',
+  ];
+
+  Future<void> _reserve(
+    int pharmacyId, {
+    bool confirm = false,
+    bool confirmExpiry = false,
+  }) async {
     final cart = CartScope.read(context);
     final api = SessionScope.read(context).api;
+    // Même règle que le site : un lot proche de la péremption se confirme
+    // au moment de réserver.
+    final near = _nearExpiry(pharmacyId);
+    if (near.isNotEmpty && !confirmExpiry) {
+      if (!await _confirmExpiry(near.join('\n'))) return;
+      if (!mounted) return;
+      confirmExpiry = true;
+    }
     setState(() => _busyPharmacy = pharmacyId);
     try {
       final res = await api.post('patient/orders/', {
         ...cart.payload(pharmacyId),
         'confirm_allergy': confirm,
+        'confirm_expiry': confirmExpiry,
       });
       if (!mounted) return;
       cart.removePharmacy(pharmacyId);
@@ -88,9 +112,23 @@ class _CartViewState extends State<CartView> {
       }
     } on ApiException catch (e) {
       if (!mounted) return;
-      if (e.needsConfirmation && !confirm) {
+      if (e.needsExpiryConfirmation && !confirmExpiry) {
+        // Le serveur a vu une date que le téléphone ne connaissait pas encore.
+        await _check();
+        if (!mounted) return;
+        final ok = await _confirmExpiry(e.message);
+        if (ok && mounted) {
+          return _reserve(pharmacyId, confirm: confirm, confirmExpiry: true);
+        }
+      } else if (e.needsConfirmation && !confirm) {
         final ok = await _confirmAllergy(e.message);
-        if (ok && mounted) return _reserve(pharmacyId, confirm: true);
+        if (ok && mounted) {
+          return _reserve(
+            pharmacyId,
+            confirm: true,
+            confirmExpiry: confirmExpiry,
+          );
+        }
       } else {
         showMessage(context, e.message);
       }
@@ -98,6 +136,35 @@ class _CartViewState extends State<CartView> {
       if (mounted) setState(() => _busyPharmacy = null);
     }
   }
+
+  Future<bool> _confirmExpiry(String message) async =>
+      await showDialog<bool>(
+        context: context,
+        builder: (c) => AlertDialog(
+          icon: const Icon(
+            Icons.event_busy_rounded,
+            color: AppColors.warning,
+            size: 32,
+          ),
+          title: const Text('Péremption proche'),
+          content: Text(
+            '$message\n\nVérifiez que vous aurez fini le traitement avant cette date.',
+          ),
+          actionsAlignment: MainAxisAlignment.spaceBetween,
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(c, false),
+              child: const Text('Annuler'),
+            ),
+            FilledButton(
+              style: FilledButton.styleFrom(backgroundColor: AppColors.warning),
+              onPressed: () => Navigator.pop(c, true),
+              child: const Text('Réserver'),
+            ),
+          ],
+        ),
+      ) ??
+      false;
 
   Future<bool> _confirmAllergy(String message) async =>
       await showDialog<bool>(
@@ -439,6 +506,19 @@ class _Line extends StatelessWidget {
                         fontSize: 12.5,
                       ),
                     ),
+                    if (info?['lot'] is Map)
+                      LotInfo(
+                        (info!['lot'] as Map).cast<String, dynamic>(),
+                        warn: nearExpiryOf(info!) != null,
+                      ),
+                    if (nearExpiryOf(info ?? const {}) case final n?)
+                      Padding(
+                        padding: const EdgeInsets.only(top: 4),
+                        child: Tag(
+                          'Expire le ${n['expiry']}',
+                          color: AppColors.warning,
+                        ),
+                      ),
                   ],
                 ),
               ),

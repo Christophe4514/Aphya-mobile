@@ -6,6 +6,7 @@ import '../../utils/app_colors.dart';
 import '../../utils/app_theme.dart';
 import '../../api/cart.dart';
 import '../../components/page.dart';
+import '../../components/lot_info.dart';
 import '../pharma/catalog_widgets.dart';
 
 /// Un produit d'AphyaPharma : pharmacies qui le vendent, prix, et réservation.
@@ -200,6 +201,19 @@ class _OfferCard extends StatelessWidget {
                 ),
               ),
             ],
+          ),
+          const SizedBox(height: 10),
+          Container(
+            padding: const EdgeInsets.fromLTRB(12, 6, 12, 6),
+            decoration: BoxDecoration(
+              color: AppColors.surfaceMuted,
+              borderRadius: BorderRadius.circular(12),
+            ),
+            child: LotInfo(
+              offer['lot'] as Map<String, dynamic>?,
+              compact: false,
+              warn: nearExpiryOf(offer) != null,
+            ),
           ),
           if (nearExpiryOf(offer) case final n?) ...[
             const SizedBox(height: 10),

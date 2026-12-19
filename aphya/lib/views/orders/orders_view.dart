@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+
+import '../../components/lot_info.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../../api/api_client.dart';
@@ -344,14 +346,7 @@ class OrderDetailView extends StatelessWidget {
                                 ),
                               ],
                             ),
-                            if ((it['expiry'] as String).isNotEmpty)
-                              Text(
-                                'Péremption ${it['expiry']}',
-                                style: const TextStyle(
-                                  color: AppColors.textSecondary,
-                                  fontSize: 12.5,
-                                ),
-                              ),
+                            LotInfo(it['lot'] as Map<String, dynamic>?),
                             if (it['claimable'] == true)
                               Align(
                                 alignment: Alignment.centerLeft,
@@ -687,9 +682,11 @@ class OrderSummary extends StatelessWidget {
                             'Sur ordonnance APHYA',
                           if (it['paper'] == true)
                             'Ordonnance papier à présenter',
-                          if ((it['expiry'] as String).isNotEmpty)
-                            'Péremption ${it['expiry']}',
                         ].join(' · '),
+                      ),
+                      LotInfo(
+                        it['lot'] as Map<String, dynamic>?,
+                        forPatient: false,
                       ),
                       for (final a in (it['alerts'] as List).cast<String>())
                         Text(

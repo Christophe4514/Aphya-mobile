@@ -18,6 +18,7 @@ class ApiException implements Exception {
 
   bool get isUnauthorized => status == 401;
   bool get needsConfirmation => data['needs_confirmation'] == true;
+  bool get needsExpiryConfirmation => data['needs_expiry_confirmation'] == true;
 
   @override
   String toString() => message;

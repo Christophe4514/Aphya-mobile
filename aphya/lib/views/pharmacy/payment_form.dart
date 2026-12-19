@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import '../../components/lot_info.dart';
+
 import '../../components/ui.dart';
 import '../../utils/app_colors.dart';
 
@@ -177,8 +179,11 @@ class ReceiptCard extends StatelessWidget {
           style: const TextStyle(fontWeight: FontWeight.w800),
         ),
         const SizedBox(height: 6),
-        for (final i in listOf(sale['items']))
+        for (final i in listOf(sale['items'])) ...[
           Text('${i['quantity']} × ${i['name']} — ${i['price']}'),
+          LotInfo(i['lot'] as Map<String, dynamic>?, forPatient: false),
+          const SizedBox(height: 4),
+        ],
         const Divider(),
         Text(
           'Total ${sale['total']} · ${sale['payment']}',
