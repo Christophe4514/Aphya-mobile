@@ -21,7 +21,15 @@ void main() {
 
 class AphyaApp extends StatelessWidget {
   AphyaApp({super.key, required this.session, Cart? cart})
-    : cart = cart ?? (Cart()..load());
+    : cart = cart ?? (Cart()..load()) {
+    // Le panier suit le compte connecté : effacé à la déconnexion ou si un
+    // autre compte se connecte sur le même téléphone.
+    void follow() {
+      if (!session.isRestoring) this.cart.bindOwner(session.user?.id);
+    }
+    session.addListener(follow);
+    follow();
+  }
 
   final Session session;
 

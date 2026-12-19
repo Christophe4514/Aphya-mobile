@@ -66,6 +66,12 @@ class Cart extends ChangeNotifier {
   final bool persist;
   final List<CartLine> _lines = [];
 
+  /// Compte à qui appartient le panier : il n'est jamais montré à un autre.
+  int? _owner;
+  bool _loaded = false;
+  bool _ownerKnown = false;
+  int? _pendingOwner;
+
   List<CartLine> get lines => List.unmodifiable(_lines);
   bool get isEmpty => _lines.isEmpty;
 
@@ -85,20 +91,49 @@ class Cart extends ChangeNotifier {
   }
 
   Future<void> load() async {
-    if (!persist) return;
-    try {
-      final raw = await _storage.read(key: _key);
-      if (raw == null) return;
-      _lines
-        ..clear()
-        ..addAll(
-          (jsonDecode(raw) as List).cast<Map<String, dynamic>>().map(
-            CartLine.fromJson,
-          ),
-        );
-      notifyListeners();
-    } catch (_) {
-      // Panier illisible : on repart d'un panier vide.
+    if (persist) {
+      try {
+        final raw = await _storage.read(key: _key);
+        if (raw != null) {
+          final data = jsonDecode(raw);
+          // Ancien format (liste sans propriétaire) : on ne sait pas à qui il est.
+          final list = data is Map ? data['lines'] as List? ?? const [] : const [];
+          _owner = data is Map ? data['owner'] as int? : null;
+          _lines
+            ..clear()
+            ..addAll(list.cast<Map<String, dynamic>>().map(CartLine.fromJson));
+        }
+      } catch (_) {
+        // Panier illisible : on repart d'un panier vide.
+        _lines.clear();
+      }
+    }
+    _loaded = true;
+    if (_ownerKnown) _applyOwner(_pendingOwner);
+    notifyListeners();
+  }
+
+  /// À appeler quand l'utilisateur connecté change (connexion, déconnexion,
+  /// session expirée). Le panier d'un autre compte est effacé.
+  void bindOwner(int? userId) {
+    _ownerKnown = true;
+    _pendingOwner = userId;
+    if (_loaded) _applyOwner(userId);
+  }
+
+  void _applyOwner(int? userId) {
+    if (userId == null) {
+      if (_lines.isNotEmpty || _owner != null) {
+        _owner = null;
+        _lines.clear();
+        _save();
+      }
+      return;
+    }
+    if (_owner != userId) {
+      _owner = userId;
+      _lines.clear();
+      _save();
     }
   }
 
@@ -106,7 +141,13 @@ class Cart extends ChangeNotifier {
     notifyListeners();
     if (persist) {
       _storage
-          .write(key: _key, value: jsonEncode(_lines.map((l) => l.toJson()).toList()))
+          .write(
+            key: _key,
+            value: jsonEncode({
+              'owner': _owner,
+              'lines': _lines.map((l) => l.toJson()).toList(),
+            }),
+          )
           .catchError((_) {});
     }
   }
