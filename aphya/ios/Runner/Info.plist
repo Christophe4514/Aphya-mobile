@@ -2,6 +2,12 @@
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
 <dict>
+	<key>NSCameraUsageDescription</key>
+	<string>APHYA utilise l'appareil photo pour envoyer une photo à votre médecin.</string>
+	<key>NSPhotoLibraryUsageDescription</key>
+	<string>APHYA accède à vos photos pour les envoyer à votre médecin.</string>
+	<key>NSLocationWhenInUseUsageDescription</key>
+	<string>APHYA utilise votre position seulement quand vous la partagez avec votre médecin.</string>
 	<key>CFBundleDevelopmentRegion</key>
 	<string>$(DEVELOPMENT_LANGUAGE)</string>
 	<key>CFBundleDisplayName</key>

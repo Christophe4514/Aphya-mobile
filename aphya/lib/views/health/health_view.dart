@@ -67,8 +67,9 @@ class HealthView extends StatelessWidget {
                     onTap: () => push(const CycleView()),
                   ),
                 MenuItem(
-                  Icons.forum_rounded,
-                  'Messages',
+                  Icons.medical_services_rounded,
+                  'Mes médecins',
+                  subtitle: 'Discussions, appels, rendez-vous',
                   color: AppColors.success,
                   onTap: () => push(const MessagesView()),
                 ),

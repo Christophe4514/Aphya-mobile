@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:url_launcher/url_launcher.dart';
 
 import '../../api/api_config.dart';
 import '../../api/session.dart';
@@ -14,6 +13,9 @@ import '../main_shell.dart';
 import '../messages/messages_view.dart';
 import '../prescriptions/prescriptions_view.dart';
 import '../profile/notifications_view.dart';
+import '../profile/profile_view.dart';
+import 'help_view.dart';
+import 'invite_view.dart';
 
 /// Onglet « Moi » : carte d'identité, raccourcis, compte et déconnexion.
 class MeView extends StatelessWidget {
@@ -67,8 +69,9 @@ class MeView extends StatelessWidget {
               onTap: () => push(const NotificationsView()),
             ),
             MenuItem(
-              Icons.forum_rounded,
-              'Messages',
+              Icons.medical_services_rounded,
+              'Mes médecins',
+              subtitle: 'Discussions, appels, rendez-vous',
               color: AppColors.success,
               onTap: () => push(const MessagesView()),
             ),
@@ -94,11 +97,27 @@ class MeView extends StatelessWidget {
             MenuItem(
               Icons.manage_accounts_rounded,
               'Modifier mon profil',
-              subtitle: 'Sur le site APHYA',
-              onTap: () => launchUrl(
-                Uri.parse('${ApiConfig.baseUrl}/profile/'),
-                mode: LaunchMode.externalApplication,
-              ),
+              subtitle: 'Identité, contact, santé, photo',
+              onTap: () => push(const ProfileView()),
+            ),
+          ],
+        ),
+        MenuGroup(
+          title: 'Aide',
+          items: [
+            MenuItem(
+              Icons.help_outline_rounded,
+              'Aide et commentaires',
+              subtitle: 'Questions, assistance, votre avis',
+              color: AppColors.warning,
+              onTap: () => push(const HelpView()),
+            ),
+            MenuItem(
+              Icons.person_add_alt_1_rounded,
+              'Inviter un contact',
+              subtitle: 'WhatsApp, SMS, e-mail',
+              color: AppColors.success,
+              onTap: () => push(const InviteView()),
             ),
           ],
         ),

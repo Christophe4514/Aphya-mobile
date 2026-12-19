@@ -2,291 +2,244 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 
-import '../../api/api_client.dart';
 import '../../api/session.dart';
-import '../../components/aphya_logo.dart';
 import '../../components/pro_shell.dart';
 import '../../components/ui.dart';
+import '../../models/user_role.dart';
 import '../../utils/app_colors.dart';
+import 'chat_common.dart';
+import 'chat_view.dart';
 
-/// Messagerie entre un patient et les médecins de ses ordonnances (et inversement).
-/// Les messages sont chiffrés en base ; les notifications ne contiennent pas le texte.
-class MessagesView extends StatelessWidget {
+/// Discussions : patient ↔ médecins de ses ordonnances (et inversement).
+/// Même API et mêmes fonctions que la messagerie du site.
+class MessagesView extends StatefulWidget {
   const MessagesView({super.key, this.embedded = false});
 
   /// Dans un onglet (pas d'AppBar propre).
   final bool embedded;
 
   @override
-  Widget build(BuildContext context) {
-    final api = SessionScope.of(context).api;
-    final body = ApiLoader(
-      load: () => api.get('messages/'),
-      builder: (context, data, reload) {
-        final items = listOf(data['items']);
-        return ListView(
-          padding: EdgeInsets.fromLTRB(16, embedded ? 0 : 12, 16, 32),
-          children: [
-            if (embedded)
-              const TabHeader('Messages', eyebrow: 'Messagerie', padded: false),
-            if (items.isEmpty)
-              const EmptyState(
-                icon: Icons.forum_outlined,
-                title: 'Aucune conversation',
-                message:
-                    'Vous pouvez écrire aux personnes liées à une ordonnance APHYA.',
-              )
-            else
-              AppCard(
-                padding: EdgeInsets.zero,
-                child: Column(
-                  children: [
-                    for (final (i, c) in items.indexed) ...[
-                      if (i > 0) const Divider(height: 1),
-                      ListTile(
-                        leading: InitialsAvatar(_initials(c['name'] as String)),
-                        title: Text(
-                          c['name'] as String,
-                          style: const TextStyle(fontWeight: FontWeight.w700),
-                        ),
-                        subtitle: Text(
-                          (c['last'] as String).isEmpty
-                              ? 'Aucun message'
-                              : '${c['last_mine'] == true ? 'Vous : ' : ''}${c['last']}',
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                        ),
-                        trailing: (c['unread'] as int) > 0
-                            ? CircleAvatar(
-                                radius: 11,
-                                backgroundColor: AppColors.primary,
-                                child: Text(
-                                  '${c['unread']}',
-                                  style: const TextStyle(
-                                    color: Colors.white,
-                                    fontSize: 11,
-                                  ),
-                                ),
-                              )
-                            : Text(
-                                c['date'] as String,
-                                style: const TextStyle(
-                                  fontSize: 11,
-                                  color: AppColors.textHint,
-                                ),
-                              ),
-                        onTap: () async {
-                          await Navigator.of(context).push(
-                            MaterialPageRoute(
-                              builder: (_) => ThreadView(
-                                contactId: c['id'] as int,
-                                name: c['name'] as String,
-                              ),
-                            ),
-                          );
-                          reload();
-                        },
-                      ),
-                    ],
-                  ],
-                ),
-              ),
-          ],
-        );
-      },
-    );
-    if (embedded) return SafeArea(child: body);
-    return Scaffold(
-      appBar: AppBar(title: const Text('Messages')),
-      body: body,
-    );
-  }
+  State<MessagesView> createState() => _MessagesViewState();
 }
 
-String _initials(String name) {
-  final parts = name
-      .replaceAll('Dr ', '')
-      .split(' ')
-      .where((p) => p.isNotEmpty)
-      .toList();
-  if (parts.isEmpty) return '?';
-  return parts.take(2).map((p) => p[0].toUpperCase()).join();
-}
-
-class ThreadView extends StatefulWidget {
-  const ThreadView({super.key, required this.contactId, required this.name});
-
-  final int contactId;
-  final String name;
-
-  @override
-  State<ThreadView> createState() => _ThreadViewState();
-}
-
-class _ThreadViewState extends State<ThreadView> {
-  final _input = TextEditingController();
-  final _scroll = ScrollController();
-  List<Map<String, dynamic>>? _items;
-  String? _error;
-  bool _sending = false;
+class _MessagesViewState extends State<MessagesView> {
+  final _loader = GlobalKey<ApiLoaderState>();
+  final _search = TextEditingController();
   Timer? _poll;
-
-  String get _path => 'messages/${widget.contactId}/';
 
   @override
   void initState() {
     super.initState();
-    _refresh();
-    _poll = Timer.periodic(const Duration(seconds: 20), (_) => _refresh());
+    _poll = Timer.periodic(
+      const Duration(seconds: 20),
+      (_) => _loader.currentState?.reload(),
+    );
   }
 
   @override
   void dispose() {
     _poll?.cancel();
-    _input.dispose();
-    _scroll.dispose();
+    _search.dispose();
     super.dispose();
-  }
-
-  void _show(Map<String, dynamic> data) {
-    if (!mounted) return;
-    setState(() {
-      _items = listOf(data['items']);
-      _error = null;
-    });
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (_scroll.hasClients) _scroll.jumpTo(_scroll.position.maxScrollExtent);
-    });
-  }
-
-  Future<void> _refresh() async {
-    try {
-      _show(await SessionScope.read(context).api.get(_path));
-    } on ApiException catch (e) {
-      if (mounted) setState(() => _error = e.message);
-    }
-  }
-
-  Future<void> _send() async {
-    final text = _input.text.trim();
-    if (text.isEmpty) return;
-    setState(() => _sending = true);
-    try {
-      _show(
-        await SessionScope.read(context).api.post(_path, {'message': text}),
-      );
-      _input.clear();
-    } on ApiException catch (e) {
-      if (mounted) showMessage(context, e.message);
-    } finally {
-      if (mounted) setState(() => _sending = false);
-    }
   }
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(title: Text(widget.name)),
-      body: Column(
-        children: [
-          Expanded(
-            child: _items == null
-                ? Center(
-                    child: _error == null ? const AphyaLoader() : Text(_error!),
-                  )
-                : _items!.isEmpty
-                ? const Center(
-                    child: Padding(
-                      padding: EdgeInsets.all(24),
-                      child: Text(
-                        'Écrivez le premier message.',
-                        style: TextStyle(color: AppColors.textSecondary),
-                      ),
-                    ),
-                  )
-                : ListView.builder(
-                    controller: _scroll,
-                    padding: const EdgeInsets.fromLTRB(12, 12, 12, 12),
-                    itemCount: _items!.length,
-                    itemBuilder: (_, i) => _Bubble(m: _items![i]),
-                  ),
-          ),
-          SafeArea(
-            top: false,
-            child: Container(
-              padding: const EdgeInsets.fromLTRB(12, 8, 8, 8),
-              decoration: const BoxDecoration(
-                color: Colors.white,
-                border: Border(top: BorderSide(color: AppColors.border)),
+    final session = SessionScope.of(context);
+    final doctor = session.user?.role == UserRole.doctor;
+    final title = doctor ? 'Mes patients' : 'Mes médecins';
+    final body = ApiLoader(
+      key: _loader,
+      load: () => session.api.get('messages/'),
+      builder: (context, data, reload) {
+        final q = _search.text.trim().toLowerCase();
+        final items = listOf(data['items'])
+            .where((c) => (c['name'] as String).toLowerCase().contains(q))
+            .toList();
+        return ListView(
+          padding: EdgeInsets.fromLTRB(0, widget.embedded ? 0 : 4, 0, 32),
+          children: [
+            if (widget.embedded)
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 16),
+                child: TabHeader(title, eyebrow: 'Messagerie', padded: false),
               ),
-              child: Row(
-                children: [
-                  Expanded(
-                    child: TextField(
-                      controller: _input,
-                      minLines: 1,
-                      maxLines: 4,
-                      maxLength: 2000,
-                      textCapitalization: TextCapitalization.sentences,
-                      decoration: const InputDecoration(
-                        hintText: 'Votre message',
-                        counterText: '',
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
+              child: TextField(
+                controller: _search,
+                onChanged: (_) => setState(() {}),
+                decoration: sheetInput(
+                  'Rechercher',
+                ).copyWith(prefixIcon: const Icon(Icons.search_rounded)),
+              ),
+            ),
+            if (items.isEmpty)
+              Padding(
+                padding: const EdgeInsets.all(16),
+                child: EmptyState(
+                  icon: doctor
+                      ? Icons.people_outline_rounded
+                      : Icons.medical_services_outlined,
+                  title: q.isNotEmpty ? 'Aucun résultat' : 'Aucune discussion',
+                  message: q.isNotEmpty
+                      ? null
+                      : doctor
+                      ? 'Prescrivez à un patient APHYA pour pouvoir lui écrire.'
+                      : 'Votre médecin apparaîtra ici après votre première ordonnance APHYA.',
+                ),
+              )
+            else
+              for (final c in items)
+                _ContactTile(
+                  c: c,
+                  onTap: () async {
+                    await Navigator.of(context).push(
+                      MaterialPageRoute(
+                        builder: (_) => ChatView(
+                          contactId: c['id'] as int,
+                          name: c['name'] as String,
+                        ),
                       ),
-                    ),
+                    );
+                    reload();
+                  },
+                ),
+            const Padding(
+              padding: EdgeInsets.fromLTRB(24, 18, 24, 0),
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  Icon(
+                    Icons.lock_outline_rounded,
+                    size: 14,
+                    color: AppColors.textHint,
                   ),
-                  const SizedBox(width: 6),
-                  IconButton.filled(
-                    tooltip: 'Envoyer',
-                    onPressed: _sending ? null : _send,
-                    icon: const Icon(Icons.send),
+                  SizedBox(width: 6),
+                  Flexible(
+                    child: Text(
+                      'Vos messages et fichiers sont chiffrés sur nos serveurs.',
+                      style: TextStyle(fontSize: 12, color: AppColors.textHint),
+                    ),
                   ),
                 ],
               ),
             ),
-          ),
-        ],
-      ),
+          ],
+        );
+      },
+    );
+    if (widget.embedded) return SafeArea(child: body);
+    return Scaffold(
+      appBar: AppBar(title: Text(title)),
+      body: body,
     );
   }
 }
 
-class _Bubble extends StatelessWidget {
-  const _Bubble({required this.m});
+class _ContactTile extends StatelessWidget {
+  const _ContactTile({required this.c, required this.onTap});
 
-  final Map<String, dynamic> m;
+  final Map<String, dynamic> c;
+  final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
-    final mine = m['mine'] == true;
-    return Align(
-      alignment: mine ? Alignment.centerRight : Alignment.centerLeft,
-      child: Container(
-        constraints: BoxConstraints(
-          maxWidth: MediaQuery.sizeOf(context).width * .78,
-        ),
-        margin: const EdgeInsets.only(bottom: 8),
-        padding: const EdgeInsets.fromLTRB(12, 9, 12, 7),
-        decoration: BoxDecoration(
-          color: mine ? AppColors.primary : Colors.white,
-          border: mine ? null : Border.all(color: AppColors.border),
-          borderRadius: BorderRadius.circular(14),
-        ),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.end,
+    final unread = (c['unread'] ?? 0) as int;
+    final last = (c['last'] ?? '') as String;
+    return InkWell(
+      onTap: onTap,
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(16, 10, 16, 10),
+        child: Row(
           children: [
-            SelectableText(
-              m['text'] as String,
-              style: TextStyle(
-                color: mine ? Colors.white : AppColors.textPrimary,
-                height: 1.35,
-              ),
-            ),
-            const SizedBox(height: 3),
-            Text(
-              '${m['date']}${mine && m['read'] == true ? ' · lu' : ''}',
-              style: TextStyle(
-                fontSize: 10.5,
-                color: mine ? Colors.white70 : AppColors.textHint,
+            PersonAvatar(c, size: 52),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: [
+                      Expanded(
+                        child: Text(
+                          c['name'] as String,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                            fontWeight: FontWeight.w700,
+                            fontSize: 16,
+                          ),
+                        ),
+                      ),
+                      Text(
+                        (c['date'] ?? '') as String,
+                        style: TextStyle(
+                          fontSize: 12,
+                          color: unread > 0
+                              ? AppColors.primary
+                              : AppColors.textHint,
+                          fontWeight: unread > 0 ? FontWeight.w700 : null,
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 3),
+                  Row(
+                    children: [
+                      if (c['last_mine'] == true) ...[
+                        Icon(
+                          Icons.done_all_rounded,
+                          size: 16,
+                          color: c['last_read'] == true
+                              ? AppColors.primary
+                              : AppColors.textHint,
+                        ),
+                        const SizedBox(width: 3),
+                      ],
+                      Expanded(
+                        child: Text(
+                          last.isEmpty ? (c['subtitle'] ?? '') as String : last,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                            color: AppColors.textSecondary,
+                            fontSize: 14,
+                          ),
+                        ),
+                      ),
+                      if (c['muted'] == true)
+                        const Padding(
+                          padding: EdgeInsets.only(left: 4),
+                          child: Icon(
+                            Icons.notifications_off_outlined,
+                            size: 16,
+                            color: AppColors.textHint,
+                          ),
+                        ),
+                      if (unread > 0)
+                        Container(
+                          margin: const EdgeInsets.only(left: 6),
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 7,
+                            vertical: 2,
+                          ),
+                          decoration: BoxDecoration(
+                            color: AppColors.primary,
+                            borderRadius: BorderRadius.circular(20),
+                          ),
+                          child: Text(
+                            '$unread',
+                            style: const TextStyle(
+                              color: Colors.white,
+                              fontSize: 11.5,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                        ),
+                    ],
+                  ),
+                ],
               ),
             ),
           ],

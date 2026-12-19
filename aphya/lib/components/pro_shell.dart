@@ -4,6 +4,8 @@ import '../api/session.dart';
 import '../models/user_role.dart';
 import '../utils/app_colors.dart';
 import '../utils/app_theme.dart';
+import '../views/me/help_view.dart';
+import '../views/me/invite_view.dart';
 import '../views/messages/messages_view.dart';
 import '../views/profile/notifications_view.dart';
 import '../views/profile/profile_view.dart';
@@ -148,13 +150,23 @@ class AccountMenu extends StatelessWidget {
       if (role == UserRole.patient || role == UserRole.doctor)
         (
           icon: Icons.forum_outlined,
-          label: 'Messages',
+          label: role == UserRole.patient ? 'Mes médecins' : 'Mes patients',
           onTap: () => push(const MessagesView()),
         ),
       (
         icon: Icons.person_outline_rounded,
         label: 'Mon profil',
         onTap: () => push(const ProfileView()),
+      ),
+      (
+        icon: Icons.help_outline_rounded,
+        label: 'Aide et commentaires',
+        onTap: () => push(const HelpView()),
+      ),
+      (
+        icon: Icons.person_add_alt_1_outlined,
+        label: 'Inviter un contact',
+        onTap: () => push(const InviteView()),
       ),
       (
         icon: Icons.logout_rounded,
