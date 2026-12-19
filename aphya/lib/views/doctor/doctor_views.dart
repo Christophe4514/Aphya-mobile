@@ -572,7 +572,7 @@ class _NewPrescriptionViewState extends State<NewPrescriptionView> {
             onChanged: _findPatients,
             decoration: const InputDecoration(
               prefixIcon: Icon(Icons.search),
-              hintText: 'Nom ou téléphone (3 caractères minimum)',
+              hintText: 'Téléphone complet ou N° APHYA-…',
             ),
           ),
           for (final p in _found)

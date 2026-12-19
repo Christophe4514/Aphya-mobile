@@ -561,7 +561,8 @@ class _ChatViewState extends State<ChatView> {
           const Padding(
             padding: EdgeInsets.only(top: 8),
             child: Text(
-              "La traduction s'ouvre dans Google Traduction.",
+              "Le texte du message sera envoyé à Google Traduction, un service extérieur à APHYA. "
+              "Évitez de traduire des informations médicales sensibles.",
               style: TextStyle(fontSize: 12, color: AppColors.textSecondary),
             ),
           ),
