@@ -10,6 +10,7 @@ import '../../components/pro_shell.dart';
 import '../../components/ui.dart';
 import '../../utils/app_colors.dart';
 import '../core/dossier_view.dart';
+import '../messages/care_link_views.dart';
 import '../messages/messages_view.dart';
 import '../pro/pro_home_view.dart';
 import 'adherence_views.dart';
@@ -239,6 +240,21 @@ class _DoctorPatientsViewState extends State<DoctorPatientsView> {
         const TabHeader('Mes patients', eyebrow: 'Espace médecin'),
         Padding(
           padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+          child: SizedBox(
+            width: double.infinity,
+            child: FilledButton.icon(
+              onPressed: () async {
+                if (await addPatientDialog(context)) {
+                  _loader.currentState?.reload();
+                }
+              },
+              icon: const Icon(Icons.person_add_alt_1_rounded, size: 19),
+              label: const Text('Ajouter un patient'),
+            ),
+          ),
+        ),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
           child: TextField(
             decoration: const InputDecoration(
               prefixIcon: Icon(Icons.search),
@@ -270,7 +286,7 @@ class _DoctorPatientsViewState extends State<DoctorPatientsView> {
                       icon: Icons.groups_outlined,
                       title: 'Aucun patient',
                       message:
-                          'Les patients à qui vous avez prescrit une ordonnance APHYA apparaissent ici.',
+                          'Ajoutez un patient avec son téléphone complet ou son N° de dossier : il pourra vous écrire et vous pourrez lui prescrire.',
                     ),
                   for (final p in items) ...[
                     AppCard(
@@ -421,7 +437,7 @@ class _NewPrescriptionViewState extends State<NewPrescriptionView> {
   void _findPatients(String q) {
     _debounce?.cancel();
     _debounce = Timer(const Duration(milliseconds: 400), () async {
-      if (q.trim().length < 3) return setState(() => _found = const []);
+      if (q.trim().length == 1) return setState(() => _found = const []);
       try {
         final res = await SessionScope.read(
           context,
@@ -577,9 +593,12 @@ class _NewPrescriptionViewState extends State<NewPrescriptionView> {
           TextField(
             controller: _search,
             onChanged: _findPatients,
+            onTap: () {
+              if (_found.isEmpty) _findPatients(_search.text);
+            },
             decoration: const InputDecoration(
               prefixIcon: Icon(Icons.search),
-              hintText: 'Téléphone complet ou N° APHYA-…',
+              hintText: 'Mon patient (nom), téléphone complet ou N° APHYA-…',
             ),
           ),
           for (final p in _found)
@@ -587,6 +606,7 @@ class _NewPrescriptionViewState extends State<NewPrescriptionView> {
               title: Text(p['name'] as String),
               subtitle: Text(
                 [
+                  p['mine'] == true ? 'Mon patient' : 'Nouveau patient',
                   p['phone'],
                   p['city'],
                 ].where((s) => (s as String).isNotEmpty).join(' · '),

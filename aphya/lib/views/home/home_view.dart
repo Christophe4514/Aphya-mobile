@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../api/session.dart';
 import '../../components/page.dart';
+import '../../components/pressable.dart';
 import '../../components/sos_sheet.dart';
 import '../../components/ui.dart';
 import '../../utils/app_colors.dart';
@@ -224,8 +225,9 @@ class _Modules extends StatelessWidget {
           child: Semantics(
             button: true,
             label: 'Aphya ${m.name}',
-            child: GestureDetector(
+            child: Pressable(
               onTap: m.onTap,
+              scale: 0.92,
               child: Column(
                 children: [
                   ConstrainedBox(

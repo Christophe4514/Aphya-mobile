@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 
 import '../../api/cart.dart';
 import '../../components/page.dart';
+import '../../components/pressable.dart';
+import '../../components/product_image.dart';
 import '../../utils/app_colors.dart';
 import '../../utils/app_theme.dart';
 import '../orders/cart_view.dart';
@@ -105,6 +107,7 @@ Future<void> addToCart(
       stockId: stockId,
       name: p['name'] as String,
       molecule: (p['molecule'] ?? '') as String,
+      image: (p['image'] ?? '') as String,
       price: p['price'] as num,
       pharmacyId: (p['pharmacy_id'] ?? 0) as int,
       pharmacy: (p['pharmacy'] ?? p['best_pharmacy'] ?? '') as String,
@@ -318,6 +321,9 @@ class ProductCard extends StatelessWidget {
   final VoidCallback? onOpen;
   final bool showPharmacy;
 
+  /// Proportions du visuel (largeur / hauteur), commun à toutes les cartes.
+  static const double mediaRatio = 4 / 3;
+
   @override
   Widget build(BuildContext context) {
     final p = product;
@@ -327,7 +333,7 @@ class ProductCard extends StatelessWidget {
       context,
     ).quantityOf((p['stock_id'] as int?) ?? -1);
     final radius = BorderRadius.circular(20);
-    return Material(
+    final card = Material(
       color: AppColors.surface,
       shape: RoundedRectangleBorder(
         borderRadius: radius,
@@ -339,24 +345,17 @@ class ProductCard extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
+            // Visuel de taille fixe (4:3) : toutes les cartes ont la même hauteur,
+            // quelle que soit la dimension de la photo envoyée.
             AspectRatio(
-              aspectRatio: 2.0,
-              child: Container(
-                decoration: const BoxDecoration(
-                  gradient: LinearGradient(
-                    begin: Alignment.topLeft,
-                    end: Alignment.bottomRight,
-                    colors: [Color(0xFFEFF4FF), Color(0xFFE0E9FF)],
-                  ),
-                ),
+              aspectRatio: ProductCard.mediaRatio,
+              child: ClipRect(
                 child: Stack(
+                  fit: StackFit.expand,
                   children: [
-                    Center(
-                      child: Icon(
-                        categoryIcon((p['cat'] ?? '') as String),
-                        size: 34,
-                        color: AppColors.primary.withValues(alpha: 0.75),
-                      ),
+                    ProductImage(
+                      url: p['image'] as String?,
+                      icon: categoryIcon((p['cat'] ?? '') as String),
                     ),
                     if (rx)
                       const Positioned(
@@ -491,6 +490,7 @@ class ProductCard extends StatelessWidget {
         ),
       ),
     );
+    return Pressable(scale: 0.97, child: card);
   }
 }
 
@@ -543,12 +543,17 @@ class ProductGrid extends StatelessWidget {
           crossAxisCount: cols,
           crossAxisSpacing: 12,
           mainAxisSpacing: 12,
-          mainAxisExtent: (c.maxWidth / cols) / 2.0 + 160 * scale,
+          mainAxisExtent:
+              ((c.maxWidth - 12 * (cols - 1)) / cols) / ProductCard.mediaRatio +
+              160 * scale,
         ),
-        itemBuilder: (context, i) => ProductCard(
-          product: items[i],
-          showPharmacy: showPharmacy,
-          onOpen: onOpen == null ? null : () => onOpen!(items[i]),
+        itemBuilder: (context, i) => FadeInItem(
+          index: i,
+          child: ProductCard(
+            product: items[i],
+            showPharmacy: showPharmacy,
+            onOpen: onOpen == null ? null : () => onOpen!(items[i]),
+          ),
         ),
       );
     },

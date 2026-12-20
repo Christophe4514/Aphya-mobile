@@ -49,6 +49,57 @@ class _CycleViewState extends State<CycleView> {
     }
   }
 
+  /// Modifier les dates (et le flux) de règles déjà notées : les dates peuvent changer.
+  Future<void> _editPeriod(Map<String, dynamic> p) async {
+    final api = SessionScope.read(context).api;
+    final saved = await showDialog<String>(
+      context: context,
+      builder: (_) => _PeriodEditDialog(
+        period: p,
+        save: (body) => api.post('patient/cycle/period/${p['id']}/', body),
+      ),
+    );
+    if (saved == null || !mounted) return;
+    if (saved == _deleteRequested) {
+      await _deletePeriod(p);
+      return;
+    }
+    showMessage(context, saved);
+    _loader.currentState?.reload();
+  }
+
+  Future<void> _deletePeriod(Map<String, dynamic> p) async {
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (c) => AlertDialog(
+        title: const Text('Supprimer ces règles ?'),
+        content: Text(
+          'Les règles ${_periodLabel(p).toLowerCase()} seront supprimées et les prévisions recalculées.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(c, false),
+            child: const Text('Annuler'),
+          ),
+          TextButton(
+            style: TextButton.styleFrom(foregroundColor: AppColors.danger),
+            onPressed: () => Navigator.pop(c, true),
+            child: const Text('Supprimer'),
+          ),
+        ],
+      ),
+    );
+    if (ok != true || !mounted) return;
+    final api = SessionScope.read(context).api;
+    try {
+      final res = await api.post('patient/cycle/period/${p['id']}/delete/');
+      if (mounted) showMessage(context, res['detail'] as String);
+      _loader.currentState?.reload();
+    } on ApiException catch (e) {
+      if (mounted) showMessage(context, e.message);
+    }
+  }
+
   Future<void> _openDay(String iso, Map<String, dynamic> labels) async {
     final saved = await Navigator.of(context).push<bool>(
       MaterialPageRoute(
@@ -97,7 +148,14 @@ class _CycleViewState extends State<CycleView> {
           return ListView(
             padding: const EdgeInsets.fromLTRB(16, 12, 16, 32),
             children: [
-              _StatusCard(d: d),
+              _StatusCard(
+                d: d,
+                onEditLast: d['last_period'] is Map
+                    ? () => _editPeriod(
+                        (d['last_period'] as Map).cast<String, dynamic>(),
+                      )
+                    : null,
+              ),
               const SizedBox(height: 12),
               Row(
                 children: [
@@ -189,10 +247,9 @@ class _CycleViewState extends State<CycleView> {
                       for (final (i, p) in listOf(d['periods']).indexed) ...[
                         if (i > 0) const Divider(height: 1),
                         ListTile(
+                          onTap: () => _editPeriod(p),
                           title: Text(
-                            (p['end'] as String).isEmpty
-                                ? 'Depuis le ${p['start']}'
-                                : 'Du ${p['start']} au ${p['end']}',
+                            _periodLabel(p),
                             style: const TextStyle(fontWeight: FontWeight.w700),
                           ),
                           subtitle: Text(
@@ -201,22 +258,21 @@ class _CycleViewState extends State<CycleView> {
                               if (p['length'] != null) '${p['length']} jours',
                             ].join(' · '),
                           ),
-                          trailing: IconButton(
-                            tooltip: 'Supprimer',
-                            icon: const Icon(Icons.delete_outline),
-                            onPressed: () async {
-                              try {
-                                final res = await api.post(
-                                  'patient/cycle/period/${p['id']}/delete/',
-                                );
-                                if (context.mounted)
-                                  showMessage(context, res['detail'] as String);
-                                reload();
-                              } on ApiException catch (e) {
-                                if (context.mounted)
-                                  showMessage(context, e.message);
-                              }
-                            },
+                          trailing: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              IconButton(
+                                tooltip: 'Modifier',
+                                icon: const Icon(Icons.edit_calendar_outlined),
+                                onPressed: () => _editPeriod(p),
+                              ),
+                              IconButton(
+                                tooltip: 'Supprimer',
+                                icon: const Icon(Icons.delete_outline),
+                                color: AppColors.danger,
+                                onPressed: () => _deletePeriod(p),
+                              ),
+                            ],
                           ),
                         ),
                       ],
@@ -262,9 +318,12 @@ String _monthLabel(DateTime m) {
 }
 
 class _StatusCard extends StatelessWidget {
-  const _StatusCard({required this.d});
+  const _StatusCard({required this.d, this.onEditLast});
 
   final Map<String, dynamic> d;
+
+  /// Toucher la date des dernières règles pour la corriger.
+  final VoidCallback? onEditLast;
 
   @override
   Widget build(BuildContext context) {
@@ -297,6 +356,39 @@ class _StatusCard extends StatelessWidget {
             color: d['in_period'] == true ? _periodColor : _fertileColor,
           ),
           const SizedBox(height: 12),
+          if (d['last_period'] is Map)
+            InkWell(
+              onTap: onEditLast,
+              borderRadius: BorderRadius.circular(8),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: _Row(
+                      'Dernières règles',
+                      '${(d['last_period'] as Map)['start']}',
+                    ),
+                  ),
+                  if (onEditLast != null)
+                    const Padding(
+                      padding: EdgeInsets.only(top: 6, left: 6),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Icon(Icons.edit, size: 16, color: AppColors.primary),
+                          SizedBox(width: 4),
+                          Text(
+                            'Modifier',
+                            style: TextStyle(
+                              color: AppColors.primary,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                ],
+              ),
+            ),
           _Row(
             'Prochaines règles',
             late
@@ -313,6 +405,199 @@ class _StatusCard extends StatelessWidget {
       ),
     );
   }
+}
+
+const _deleteRequested = '__delete__';
+
+String _periodLabel(Map<String, dynamic> p) => '${p['end'] ?? ''}'.isEmpty
+    ? 'Depuis le ${p['start']}'
+    : 'Du ${p['start']} au ${p['end']}';
+
+/// Date ISO (AAAA-MM-JJ) ou française (JJ/MM/AAAA) envoyée par le serveur.
+DateTime? _parseDate(Object? iso, Object? fr) {
+  final a = DateTime.tryParse('${iso ?? ''}');
+  if (a != null) return a;
+  final parts = '${fr ?? ''}'.split('/');
+  if (parts.length != 3) return null;
+  final (d, m, y) = (
+    int.tryParse(parts[0]),
+    int.tryParse(parts[1]),
+    int.tryParse(parts[2]),
+  );
+  return d == null || m == null || y == null ? null : DateTime(y, m, d);
+}
+
+String _iso(DateTime d) =>
+    '${d.year}-${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')}';
+
+String _fr(DateTime d) =>
+    '${d.day.toString().padLeft(2, '0')}/${d.month.toString().padLeft(2, '0')}/${d.year}';
+
+const _flows = [('light', 'Léger'), ('medium', 'Moyen'), ('heavy', 'Abondant')];
+
+/// Corriger le premier jour, le dernier jour et le flux de règles notées.
+/// Renvoie le message du serveur, `_deleteRequested`, ou null si annulé.
+class _PeriodEditDialog extends StatefulWidget {
+  const _PeriodEditDialog({required this.period, required this.save});
+
+  final Map<String, dynamic> period;
+  final Future<Map<String, dynamic>> Function(Map<String, dynamic> body) save;
+
+  @override
+  State<_PeriodEditDialog> createState() => _PeriodEditDialogState();
+}
+
+class _PeriodEditDialogState extends State<_PeriodEditDialog> {
+  late DateTime? _start;
+  late DateTime? _end;
+  late String _flow;
+  String? _error;
+  bool _busy = false;
+
+  @override
+  void initState() {
+    super.initState();
+    final p = widget.period;
+    _start = _parseDate(p['start_iso'], p['start']);
+    _end = _parseDate(p['end_iso'], p['end']);
+    final flow = '${p['flow_value'] ?? ''}';
+    _flow = _flows.any((f) => f.$1 == flow)
+        ? flow
+        : _flows
+              .firstWhere((f) => f.$2 == p['flow'], orElse: () => _flows[1])
+              .$1;
+  }
+
+  Future<void> _pick({required bool end}) async {
+    final today = DateUtils.dateOnly(DateTime.now());
+    final initial = (end ? (_end ?? _start) : _start) ?? today;
+    final picked = await showDatePicker(
+      context: context,
+      helpText: end ? 'Dernier jour des règles' : 'Premier jour des règles',
+      initialDate: initial.isAfter(today) ? today : initial,
+      firstDate: end && _start != null ? _start! : DateTime(today.year - 3),
+      lastDate: today,
+    );
+    if (picked == null) return;
+    setState(() {
+      _error = null;
+      if (end) {
+        _end = picked;
+      } else {
+        _start = picked;
+        if (_end != null && _end!.isBefore(picked)) _end = null;
+      }
+    });
+  }
+
+  Future<void> _submit() async {
+    if (_start == null) {
+      setState(() => _error = 'Indiquez le premier jour des règles.');
+      return;
+    }
+    setState(() {
+      _busy = true;
+      _error = null;
+    });
+    try {
+      final res = await widget.save({
+        'start': _iso(_start!),
+        'end': _end == null ? '' : _iso(_end!),
+        'flow': _flow,
+      });
+      if (mounted) Navigator.pop(context, res['detail'] as String);
+    } on ApiException catch (e) {
+      if (mounted) setState(() => _error = e.message);
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  Widget _dateTile(String label, DateTime? value, bool end) => ListTile(
+    contentPadding: EdgeInsets.zero,
+    leading: Icon(
+      end ? Icons.event_available_outlined : Icons.water_drop_outlined,
+      color: _periodColor,
+    ),
+    title: Text(label, style: const TextStyle(color: AppColors.textSecondary)),
+    subtitle: Text(
+      value == null ? 'En cours' : _fr(value),
+      style: const TextStyle(
+        fontWeight: FontWeight.w700,
+        fontSize: 16,
+        color: AppColors.textPrimary,
+      ),
+    ),
+    trailing: end && value != null
+        ? IconButton(
+            tooltip: 'Règles en cours (sans dernier jour)',
+            icon: const Icon(Icons.close),
+            onPressed: _busy ? null : () => setState(() => _end = null),
+          )
+        : const Icon(Icons.edit_calendar_outlined),
+    onTap: _busy ? null : () => _pick(end: end),
+  );
+
+  @override
+  Widget build(BuildContext context) => AlertDialog(
+    title: const Text('Modifier mes règles'),
+    content: SingleChildScrollView(
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          _dateTile('Premier jour', _start, false),
+          _dateTile('Dernier jour', _end, true),
+          const SizedBox(height: 8),
+          Wrap(
+            spacing: 8,
+            children: [
+              for (final (value, label) in _flows)
+                ChoiceChip(
+                  label: Text(label),
+                  selected: _flow == value,
+                  onSelected: _busy
+                      ? null
+                      : (_) => setState(() => _flow = value),
+                ),
+            ],
+          ),
+          const SizedBox(height: 10),
+          const Text(
+            'Les prévisions (prochaines règles, fenêtre fertile) sont recalculées après l’enregistrement.',
+            style: TextStyle(color: AppColors.textSecondary, fontSize: 12.5),
+          ),
+          if (_error != null) ...[
+            const SizedBox(height: 10),
+            Text(
+              _error!,
+              style: const TextStyle(
+                color: AppColors.danger,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+          ],
+        ],
+      ),
+    ),
+    actions: [
+      TextButton(
+        style: TextButton.styleFrom(foregroundColor: AppColors.danger),
+        onPressed: _busy
+            ? null
+            : () => Navigator.pop(context, _deleteRequested),
+        child: const Text('Supprimer'),
+      ),
+      TextButton(
+        onPressed: _busy ? null : () => Navigator.pop(context),
+        child: const Text('Annuler'),
+      ),
+      FilledButton(
+        onPressed: _busy ? null : _submit,
+        child: const Text('Enregistrer'),
+      ),
+    ],
+  );
 }
 
 class _Row extends StatelessWidget {

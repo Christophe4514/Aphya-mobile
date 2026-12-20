@@ -4,6 +4,7 @@ import '../api/api_client.dart';
 import '../utils/app_colors.dart';
 import '../utils/app_theme.dart';
 import 'aphya_logo.dart';
+import 'pressable.dart';
 
 /// Petit titre en capitales bleues, en texte simple (sans cadre), comme sur le site.
 class Eyebrow extends StatelessWidget {
@@ -74,7 +75,7 @@ class AppCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final radius = BorderRadius.circular(18);
-    return DecoratedBox(
+    final card = DecoratedBox(
       decoration: BoxDecoration(
         borderRadius: radius,
         boxShadow: [
@@ -102,6 +103,8 @@ class AppCard extends StatelessWidget {
         ),
       ),
     );
+    // Carte cliquable : léger enfoncement au toucher.
+    return onTap == null ? card : Pressable(scale: 0.98, child: card);
   }
 }
 

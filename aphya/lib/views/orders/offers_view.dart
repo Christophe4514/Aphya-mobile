@@ -6,6 +6,8 @@ import '../../utils/app_colors.dart';
 import '../../utils/app_theme.dart';
 import '../../api/cart.dart';
 import '../../components/page.dart';
+import '../../components/pressable.dart';
+import '../../components/product_image.dart';
 import '../../components/lot_info.dart';
 import '../pharma/catalog_widgets.dart';
 
@@ -31,6 +33,18 @@ class OffersView extends StatelessWidget {
           return PageList(
             top: 4,
             children: [
+              // Photo du produit : boîte 4:3 fixe, image recadrée.
+              ClipRRect(
+                borderRadius: BorderRadius.circular(18),
+                child: AspectRatio(
+                  aspectRatio: 4 / 3,
+                  child: ProductImage(
+                    url: med['image'] as String?,
+                    iconSize: 48,
+                  ),
+                ),
+              ),
+              const SizedBox(height: 12),
               Text(
                 med['name'] as String,
                 style: const TextStyle(
@@ -72,13 +86,17 @@ class OffersView extends StatelessWidget {
                   title: 'Plus disponible pour le moment',
                 )
               else
-                for (final o in offers) ...[
-                  _OfferCard(
-                    offer: o,
-                    hasAlert: alerts.isNotEmpty,
-                    medName: med['name'] as String,
-                    molecule: (med['molecule'] ?? '') as String,
-                    rx: med['requires_prescription'] == true,
+                for (final (i, o) in offers.indexed) ...[
+                  FadeInItem(
+                    index: i,
+                    child: _OfferCard(
+                      offer: o,
+                      hasAlert: alerts.isNotEmpty,
+                      medName: med['name'] as String,
+                      molecule: (med['molecule'] ?? '') as String,
+                      image: (med['image'] ?? '') as String,
+                      rx: med['requires_prescription'] == true,
+                    ),
                   ),
                   const SizedBox(height: 10),
                 ],
@@ -97,6 +115,7 @@ class _OfferCard extends StatelessWidget {
     required this.medName,
     required this.molecule,
     required this.rx,
+    this.image = '',
   });
 
   final Map<String, dynamic> offer;
@@ -104,6 +123,7 @@ class _OfferCard extends StatelessWidget {
 
   final String medName;
   final String molecule;
+  final String image;
   final bool rx;
 
   Future<void> _reserve(BuildContext context, {bool buy = false}) async {
@@ -129,6 +149,7 @@ class _OfferCard extends StatelessWidget {
         'stock_id': offer['stock_id'],
         'name': medName,
         'molecule': molecule,
+        'image': image,
         'price': offer['price'],
         'pharmacy_id': ph['id'],
         'pharmacy': ph['name'],

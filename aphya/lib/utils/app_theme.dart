@@ -317,6 +317,8 @@ class SoftSlidePageTransitionsBuilder extends PageTransitionsBuilder {
     Animation<double> secondaryAnimation,
     Widget child,
   ) {
+    // Réglage « réduire les animations » : la page s'affiche sans mouvement.
+    if (MediaQuery.maybeDisableAnimationsOf(context) ?? false) return child;
     final enter = CurvedAnimation(
       parent: animation,
       curve: Curves.easeOutCubic,
@@ -338,7 +340,11 @@ class SoftSlidePageTransitionsBuilder extends PageTransitionsBuilder {
             begin: const Offset(0.08, 0),
             end: Offset.zero,
           ).animate(enter),
-          child: child,
+          // Léger zoom d'arrivée (0,97 → 1), comme les apps sociales.
+          child: ScaleTransition(
+            scale: Tween(begin: 0.97, end: 1.0).animate(enter),
+            child: child,
+          ),
         ),
       ),
     );

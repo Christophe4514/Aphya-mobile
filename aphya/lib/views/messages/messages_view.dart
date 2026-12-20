@@ -7,10 +7,11 @@ import '../../components/pro_shell.dart';
 import '../../components/ui.dart';
 import '../../models/user_role.dart';
 import '../../utils/app_colors.dart';
+import 'care_link_views.dart';
 import 'chat_common.dart';
 import 'chat_view.dart';
 
-/// Discussions : patient ↔ médecins de ses ordonnances (et inversement).
+/// Discussions : patient ↔ ses médecins (ordonnance ou suivi ajouté), et inversement.
 /// Même API et mêmes fonctions que la messagerie du site.
 class MessagesView extends StatefulWidget {
   const MessagesView({super.key, this.embedded = false});
@@ -74,6 +75,29 @@ class _MessagesViewState extends State<MessagesView> {
                 ).copyWith(prefixIcon: const Icon(Icons.search_rounded)),
               ),
             ),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+              child: OutlinedButton.icon(
+                onPressed: () async {
+                  if (doctor) {
+                    if (await addPatientDialog(context)) reload();
+                  } else {
+                    await Navigator.of(context).push(
+                      MaterialPageRoute(
+                        builder: (_) => const DoctorsDirectoryView(),
+                      ),
+                    );
+                    reload();
+                  }
+                },
+                icon: const Icon(Icons.person_add_alt_1_rounded, size: 19),
+                label: Text(
+                  doctor
+                      ? 'Ajouter un patient'
+                      : 'Ajouter / gérer mes médecins',
+                ),
+              ),
+            ),
             if (items.isEmpty)
               Padding(
                 padding: const EdgeInsets.all(16),
@@ -85,8 +109,8 @@ class _MessagesViewState extends State<MessagesView> {
                   message: q.isNotEmpty
                       ? null
                       : doctor
-                      ? 'Prescrivez à un patient APHYA pour pouvoir lui écrire.'
-                      : 'Votre médecin apparaîtra ici après votre première ordonnance APHYA.',
+                      ? 'Ajoutez un patient avec son téléphone complet ou son N° de dossier pour lui écrire.'
+                      : 'Ajoutez votre médecin pour lui écrire, ou donnez-lui votre téléphone : il pourra vous ajouter.',
                 ),
               )
             else

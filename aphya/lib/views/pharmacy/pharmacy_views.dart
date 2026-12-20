@@ -8,6 +8,7 @@ import '../../api/api_client.dart';
 import '../../api/session.dart';
 import '../../components/dynamic_form.dart';
 import '../../components/pro_shell.dart';
+import '../../components/product_image.dart';
 import '../../components/ui.dart';
 import '../../utils/app_colors.dart';
 import '../orders/orders_view.dart';
@@ -295,6 +296,10 @@ class PharmacyOrderView extends StatelessWidget {
                   child: const Text('Annuler la réservation'),
                 ),
               ],
+              if (listOf(o['timeline']).isNotEmpty) ...[
+                const SectionTitle('Historique'),
+                AppCard(child: OrderTimeline(listOf(o['timeline']))),
+              ],
             ],
           );
         },
@@ -409,6 +414,7 @@ class _PosViewState extends State<PosView> {
                   side: const BorderSide(color: AppColors.border),
                 ),
                 child: ListTile(
+                  leading: ProductThumb(url: s['image'] as String?, size: 44),
                   title: Text(
                     s['name'] as String,
                     style: const TextStyle(fontWeight: FontWeight.w700),
@@ -820,6 +826,8 @@ class _StockViewState extends State<StockView> {
                   children: [
                     Row(
                       children: [
+                        ProductThumb(url: s['image'] as String?, size: 44),
+                        const SizedBox(width: 12),
                         Expanded(
                           child: Text(
                             s['name'] as String,

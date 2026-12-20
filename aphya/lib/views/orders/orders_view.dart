@@ -473,6 +473,15 @@ class OrderDetailView extends StatelessWidget {
                   ),
                 ),
               ],
+              if (listOf(o['timeline']).isNotEmpty) ...[
+                const SizedBox(height: 18),
+                const Text(
+                  'Historique',
+                  style: TextStyle(fontWeight: FontWeight.w800, fontSize: 16),
+                ),
+                const SizedBox(height: 8),
+                AppCard(child: OrderTimeline(listOf(o['timeline']))),
+              ],
               if (o['can_cancel'] == true) ...[
                 const SizedBox(height: 22),
                 OutlinedButton.icon(
@@ -738,4 +747,84 @@ class OrderSummary extends StatelessWidget {
       ],
     );
   }
+}
+
+/// Étapes d'une commande : réservée, payée, remise, annulée… avec la date et l'auteur.
+class OrderTimeline extends StatelessWidget {
+  const OrderTimeline(this.steps, {super.key});
+
+  final List<Map<String, dynamic>> steps;
+
+  static Color _color(String action) => switch (action) {
+    'paid' || 'completed' => AppColors.success,
+    'bought' => AppColors.warning,
+    'cancelled' => AppColors.danger,
+    _ => AppColors.primary,
+  };
+
+  @override
+  Widget build(BuildContext context) => Column(
+    children: [
+      for (final (i, e) in steps.indexed)
+        IntrinsicHeight(
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              SizedBox(
+                width: 22,
+                child: Column(
+                  children: [
+                    const SizedBox(height: 3),
+                    Container(
+                      width: 12,
+                      height: 12,
+                      decoration: BoxDecoration(
+                        color: _color('${e['action']}'),
+                        shape: BoxShape.circle,
+                      ),
+                    ),
+                    if (i < steps.length - 1)
+                      Expanded(
+                        child: Container(width: 2, color: AppColors.border),
+                      ),
+                  ],
+                ),
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Padding(
+                  padding: EdgeInsets.only(
+                    bottom: i < steps.length - 1 ? 14 : 0,
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        '${e['label']}',
+                        style: const TextStyle(fontWeight: FontWeight.w800),
+                      ),
+                      Text(
+                        [
+                          e['at'],
+                          e['by'],
+                        ].where((v) => '${v ?? ''}'.isNotEmpty).join(' · '),
+                        style: const TextStyle(
+                          color: AppColors.textSecondary,
+                          fontSize: 12.5,
+                        ),
+                      ),
+                      if ('${e['detail'] ?? ''}'.isNotEmpty)
+                        Text(
+                          '${e['detail']}',
+                          style: const TextStyle(fontSize: 13, height: 1.35),
+                        ),
+                    ],
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+    ],
+  );
 }

@@ -8,6 +8,7 @@ import '../../api/cart.dart';
 import '../../api/session.dart';
 import '../../components/aphya_logo.dart';
 import '../../components/page.dart';
+import '../../components/product_image.dart';
 import '../../components/ui.dart';
 import '../../utils/app_colors.dart';
 import '../../utils/app_theme.dart';
@@ -905,6 +906,8 @@ class _Line extends StatelessWidget {
           Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
+              ProductThumb(url: line.image, size: 48),
+              const SizedBox(width: 12),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,

@@ -12,6 +12,7 @@ class CartLine {
     required this.pharmacyId,
     required this.pharmacy,
     this.molecule = '',
+    this.image = '',
     this.rx = false,
     this.quantity = 1,
     this.max = Cart.maxPerItem,
@@ -21,6 +22,7 @@ class CartLine {
     stockId: j['stock_id'] as int,
     name: (j['name'] ?? '') as String,
     molecule: (j['molecule'] ?? '') as String,
+    image: (j['image'] ?? '') as String,
     price: (j['price'] as num?) ?? 0,
     pharmacyId: (j['pharmacy_id'] ?? 0) as int,
     pharmacy: (j['pharmacy'] ?? '') as String,
@@ -32,6 +34,9 @@ class CartLine {
   final int stockId;
   final String name;
   final String molecule;
+
+  /// Photo du produit (adresse renvoyée par le serveur), vide s'il n'y en a pas.
+  final String image;
   final num price;
   final int pharmacyId;
   final String pharmacy;
@@ -43,6 +48,7 @@ class CartLine {
     'stock_id': stockId,
     'name': name,
     'molecule': molecule,
+    'image': image,
     'price': price,
     'pharmacy_id': pharmacyId,
     'pharmacy': pharmacy,

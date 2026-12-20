@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../utils/app_colors.dart';
+import 'pressable.dart';
 
 /// Comme un IndexedStack (chaque onglet garde son état et sa position),
 /// mais l'onglet choisi apparaît en fondu avec un léger glissement vers le haut.
@@ -71,14 +72,16 @@ class AppNavigationBar extends StatelessWidget {
   final ValueChanged<int> onChanged;
   final Map<int, int> badges;
 
-  Widget _icon(int i, IconData icon) {
+  Widget _icon(int i, IconData icon, {bool selected = false}) {
     final n = badges[i] ?? 0;
-    return Badge(
+    final badge = Badge(
       isLabelVisible: n > 0,
       label: Text(n > 99 ? '99+' : '$n'),
       backgroundColor: AppColors.danger,
       child: Icon(icon),
     );
+    // L'icône de l'onglet choisi rebondit (comme sur Instagram).
+    return selected ? BounceIn(key: ValueKey('nav-$i'), child: badge) : badge;
   }
 
   @override
@@ -103,7 +106,7 @@ class AppNavigationBar extends StatelessWidget {
         for (final (i, item) in items.indexed)
           NavigationDestination(
             icon: _icon(i, item.icon),
-            selectedIcon: _icon(i, item.selected),
+            selectedIcon: _icon(i, item.selected, selected: true),
             label: item.label,
             tooltip: '',
           ),
@@ -131,14 +134,16 @@ class AdaptiveShell extends StatelessWidget {
   /// Pastille rouge par onglet (index → nombre).
   final Map<int, int> badges;
 
-  Widget _icon(int i, IconData icon) {
+  Widget _icon(int i, IconData icon, {bool selected = false}) {
     final n = badges[i] ?? 0;
-    return Badge(
+    final badge = Badge(
       isLabelVisible: n > 0,
       label: Text(n > 99 ? '99+' : '$n'),
       backgroundColor: AppColors.danger,
       child: Icon(icon),
     );
+    // L'icône de l'onglet choisi rebondit (comme sur Instagram).
+    return selected ? BounceIn(key: ValueKey('nav-$i'), child: badge) : badge;
   }
 
   @override
@@ -193,7 +198,7 @@ class AdaptiveShell extends StatelessWidget {
                   for (final (i, it) in items.indexed)
                     NavigationRailDestination(
                       icon: _icon(i, it.icon),
-                      selectedIcon: _icon(i, it.selected),
+                      selectedIcon: _icon(i, it.selected, selected: true),
                       label: Text(it.label),
                     ),
                 ],
