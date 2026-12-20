@@ -222,7 +222,134 @@ class FieldLabel extends StatelessWidget {
   }
 }
 
-/// Numéro congolais : indicatif +243 fixe et saisie « 82 000 00 00 ».
+/// Pays proposés pour l'indicatif : chiffres attendus après l'indicatif (min, max).
+class PhoneCountry {
+  const PhoneCountry(this.dial, this.iso, this.name, this.min, this.max);
+
+  final String dial;
+  final String iso;
+  final String name;
+  final int min;
+  final int max;
+
+  String get flag =>
+      iso.codeUnits.map((c) => String.fromCharCode(0x1F1E6 + c - 65)).join();
+
+  static const congo = PhoneCountry('243', 'CD', 'RD Congo', 9, 9);
+
+  static const all = [
+    congo,
+    PhoneCountry('242', 'CG', 'Congo-Brazzaville', 9, 9),
+    PhoneCountry('244', 'AO', 'Angola', 9, 9),
+    PhoneCountry('250', 'RW', 'Rwanda', 9, 9),
+    PhoneCountry('257', 'BI', 'Burundi', 8, 8),
+    PhoneCountry('256', 'UG', 'Ouganda', 9, 9),
+    PhoneCountry('255', 'TZ', 'Tanzanie', 9, 9),
+    PhoneCountry('254', 'KE', 'Kenya', 9, 9),
+    PhoneCountry('260', 'ZM', 'Zambie', 9, 9),
+    PhoneCountry('236', 'CF', 'Centrafrique', 8, 8),
+    PhoneCountry('237', 'CM', 'Cameroun', 9, 9),
+    PhoneCountry('241', 'GA', 'Gabon', 7, 8),
+    PhoneCountry('225', 'CI', "Côte d'Ivoire", 10, 10),
+    PhoneCountry('221', 'SN', 'Sénégal', 9, 9),
+    PhoneCountry('223', 'ML', 'Mali', 8, 8),
+    PhoneCountry('226', 'BF', 'Burkina Faso', 8, 8),
+    PhoneCountry('229', 'BJ', 'Bénin', 8, 10),
+    PhoneCountry('228', 'TG', 'Togo', 8, 8),
+    PhoneCountry('224', 'GN', 'Guinée', 9, 9),
+    PhoneCountry('235', 'TD', 'Tchad', 8, 8),
+    PhoneCountry('227', 'NE', 'Niger', 8, 8),
+    PhoneCountry('234', 'NG', 'Nigeria', 8, 10),
+    PhoneCountry('233', 'GH', 'Ghana', 9, 9),
+    PhoneCountry('27', 'ZA', 'Afrique du Sud', 9, 9),
+    PhoneCountry('212', 'MA', 'Maroc', 9, 9),
+    PhoneCountry('213', 'DZ', 'Algérie', 9, 9),
+    PhoneCountry('216', 'TN', 'Tunisie', 8, 8),
+    PhoneCountry('20', 'EG', 'Égypte', 9, 10),
+    PhoneCountry('251', 'ET', 'Éthiopie', 9, 9),
+    PhoneCountry('261', 'MG', 'Madagascar', 9, 9),
+    PhoneCountry('33', 'FR', 'France', 9, 9),
+    PhoneCountry('32', 'BE', 'Belgique', 8, 9),
+    PhoneCountry('41', 'CH', 'Suisse', 9, 9),
+    PhoneCountry('352', 'LU', 'Luxembourg', 6, 11),
+    PhoneCountry('44', 'GB', 'Royaume-Uni', 9, 10),
+    PhoneCountry('49', 'DE', 'Allemagne', 6, 13),
+    PhoneCountry('34', 'ES', 'Espagne', 9, 9),
+    PhoneCountry('39', 'IT', 'Italie', 6, 11),
+    PhoneCountry('351', 'PT', 'Portugal', 9, 9),
+    PhoneCountry('31', 'NL', 'Pays-Bas', 9, 9),
+    PhoneCountry('1', 'US', 'États-Unis / Canada', 10, 10),
+    PhoneCountry('55', 'BR', 'Brésil', 10, 11),
+    PhoneCountry('86', 'CN', 'Chine', 10, 11),
+    PhoneCountry('91', 'IN', 'Inde', 10, 10),
+    PhoneCountry('971', 'AE', 'Émirats arabes unis', 8, 9),
+    PhoneCountry('90', 'TR', 'Turquie', 10, 10),
+    PhoneCountry('7', 'RU', 'Russie', 10, 10),
+  ];
+
+  /// « +33 6 12… » ou « 0033 6… » : (pays, chiffres après l'indicatif).
+  /// null si le texte ne commence pas par un indicatif connu.
+  static (PhoneCountry, String)? split(String text) {
+    final raw = text.trim();
+    var digits = raw.replaceAll(RegExp(r'\D'), '');
+    if (raw.startsWith('00')) {
+      digits = digits.substring(2);
+    } else if (!raw.startsWith('+')) {
+      return null;
+    }
+    final byLength = [...all]
+      ..sort((a, b) => b.dial.length.compareTo(a.dial.length));
+    for (final c in byLength) {
+      if (digits.startsWith(c.dial)) {
+        return (c, digits.substring(c.dial.length));
+      }
+    }
+    return null;
+  }
+}
+
+/// Contrôleur d'un numéro : chiffres saisis + pays de l'indicatif.
+class PhoneController extends TextEditingController {
+  PhoneController({String text = ''}) {
+    setFull(text);
+  }
+
+  PhoneCountry _country = PhoneCountry.congo;
+  PhoneCountry get country => _country;
+  set country(PhoneCountry value) {
+    if (value == _country) return;
+    _country = value;
+    notifyListeners();
+  }
+
+  /// Chiffres après l'indicatif (le 0 de la forme nationale est retiré).
+  String get digits {
+    var d = text.replaceAll(RegExp(r'\D'), '');
+    if (d.length > _country.min && d.startsWith('0')) d = d.substring(1);
+    return d;
+  }
+
+  /// Numéro complet envoyé au serveur (« +243812345678 »), ou '' si vide.
+  String get international => digits.isEmpty ? '' : '+${_country.dial}$digits';
+
+  /// Remplit à partir d'un numéro complet ou national.
+  void setFull(String raw) {
+    final parts = PhoneCountry.split(raw);
+    if (parts != null) {
+      _country = parts.$1;
+      text = PhonePasteFormatter.group(parts.$1, parts.$2);
+    } else {
+      text = PhonePasteFormatter.group(
+        _country,
+        raw.replaceAll(RegExp(r'\D'), ''),
+      );
+    }
+    notifyListeners();
+  }
+}
+
+/// Numéro avec indicatif : liste des pays devant le champ (+243 par défaut).
+/// Coller « +33 6 12 34 56 78 » remplace l'indicatif choisi par celui du numéro.
 class PhoneField extends StatelessWidget {
   const PhoneField({
     super.key,
@@ -231,66 +358,181 @@ class PhoneField extends StatelessWidget {
     this.textInputAction = TextInputAction.next,
   });
 
-  final TextEditingController controller;
+  final PhoneController controller;
   final FormFieldValidator<String>? validator;
   final TextInputAction textInputAction;
 
-  /// Numéro au format du serveur (0 + 9 chiffres), ou '' si vide.
-  static String national(String text) {
-    final digits = text.replaceAll(RegExp(r'\D'), '');
-    return digits.isEmpty ? '' : '0$digits';
-  }
-
-  static String? validate(String? value, {bool required = true}) {
-    final digits = (value ?? '').replaceAll(RegExp(r'\D'), '');
-    if (digits.isEmpty) {
-      return required ? 'Entrez votre numéro de téléphone' : null;
+  /// Contrôle de longueur selon le pays ; le serveur vérifie ensuite que le
+  /// numéro existe dans le plan de numérotation du pays.
+  static String? check(PhoneController c, {bool required = true}) {
+    final n = c.digits.length;
+    if (n == 0) return required ? 'Entrez votre numéro de téléphone' : null;
+    final p = c.country;
+    final expected = p.min == p.max ? '${p.min}' : '${p.min} à ${p.max}';
+    if (n < p.min || n > p.max) {
+      return 'Pour ${p.name} (+${p.dial}), le numéro a $expected chiffres';
     }
-    if (digits.length != 9) return 'Le numéro doit contenir 9 chiffres';
     return null;
   }
 
+  Future<void> _pickCountry(BuildContext context) async {
+    final picked = await showModalBottomSheet<PhoneCountry>(
+      context: context,
+      isScrollControlled: true,
+      useSafeArea: true,
+      backgroundColor: Colors.white,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(26)),
+      ),
+      builder: (_) => _CountrySheet(selected: controller.country),
+    );
+    if (picked != null) controller.country = picked;
+  }
+
   @override
-  Widget build(BuildContext context) => TextFormField(
-    controller: controller,
-    keyboardType: TextInputType.phone,
-    textInputAction: textInputAction,
-    autofillHints: const [AutofillHints.telephoneNumberNational],
-    inputFormatters: [CongoPhoneFormatter()],
-    validator: validator ?? validate,
-    style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600),
-    decoration: const InputDecoration(
-      hintText: '82 000 00 00',
-      prefixIcon: _CountryCode(),
-      prefixIconConstraints: BoxConstraints(),
+  Widget build(BuildContext context) => ListenableBuilder(
+    listenable: controller,
+    builder: (context, _) => TextFormField(
+      controller: controller,
+      keyboardType: TextInputType.phone,
+      textInputAction: textInputAction,
+      autofillHints: const [AutofillHints.telephoneNumber],
+      inputFormatters: [PhonePasteFormatter(controller)],
+      validator: validator ?? (_) => check(controller),
+      style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600),
+      decoration: InputDecoration(
+        hintText: controller.country == PhoneCountry.congo
+            ? '82 000 00 00'
+            : 'Numéro sans l’indicatif',
+        prefixIcon: _CountryCode(
+          country: controller.country,
+          onTap: () => _pickCountry(context),
+        ),
+        prefixIconConstraints: const BoxConstraints(),
+      ),
     ),
   );
 }
 
-class _CountryCode extends StatelessWidget {
-  const _CountryCode();
+class _CountrySheet extends StatefulWidget {
+  const _CountrySheet({required this.selected});
+
+  final PhoneCountry selected;
 
   @override
-  Widget build(BuildContext context) => Container(
-    margin: const EdgeInsets.only(left: 14, right: 10),
-    padding: const EdgeInsets.only(right: 10),
-    decoration: const BoxDecoration(
-      border: Border(right: BorderSide(color: AppColors.border)),
-    ),
-    child: const Row(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        _Flag(),
-        SizedBox(width: 8),
-        Text(
-          '+243',
-          style: TextStyle(
-            fontSize: 16,
-            fontWeight: FontWeight.w700,
-            color: AppColors.textPrimary,
-          ),
+  State<_CountrySheet> createState() => _CountrySheetState();
+}
+
+class _CountrySheetState extends State<_CountrySheet> {
+  String _q = '';
+
+  @override
+  Widget build(BuildContext context) {
+    final q = _q.trim().toLowerCase().replaceAll('+', '');
+    final list = PhoneCountry.all
+        .where(
+          (c) =>
+              q.isEmpty ||
+              c.name.toLowerCase().contains(q) ||
+              c.dial.startsWith(q),
+        )
+        .toList();
+    return Padding(
+      padding: EdgeInsets.only(
+        bottom: MediaQuery.of(context).viewInsets.bottom,
+      ),
+      child: ConstrainedBox(
+        constraints: BoxConstraints(
+          maxHeight: MediaQuery.of(context).size.height * .8,
         ),
-      ],
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const SizedBox(height: 14),
+            const Text(
+              'Indicatif du pays',
+              style: TextStyle(fontWeight: FontWeight.w800, fontSize: 16),
+            ),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 12, 16, 6),
+              child: TextField(
+                autofocus: false,
+                onChanged: (v) => setState(() => _q = v),
+                decoration: const InputDecoration(
+                  hintText: 'Rechercher un pays ou un indicatif',
+                  prefixIcon: Icon(Icons.search_rounded),
+                ),
+              ),
+            ),
+            Flexible(
+              child: ListView.builder(
+                shrinkWrap: true,
+                itemCount: list.length,
+                itemBuilder: (_, i) {
+                  final c = list[i];
+                  final on = c == widget.selected;
+                  return ListTile(
+                    leading: Text(c.flag, style: const TextStyle(fontSize: 22)),
+                    title: Text(c.name),
+                    trailing: Text(
+                      '+${c.dial}',
+                      style: TextStyle(
+                        fontWeight: FontWeight.w700,
+                        color: on ? AppColors.primary : AppColors.textSecondary,
+                      ),
+                    ),
+                    selected: on,
+                    onTap: () => Navigator.pop(context, c),
+                  );
+                },
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _CountryCode extends StatelessWidget {
+  const _CountryCode({required this.country, required this.onTap});
+
+  final PhoneCountry country;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) => InkWell(
+    onTap: onTap,
+    borderRadius: BorderRadius.circular(10),
+    child: Container(
+      margin: const EdgeInsets.only(left: 12, right: 10),
+      padding: const EdgeInsets.only(right: 8, top: 12, bottom: 12),
+      decoration: const BoxDecoration(
+        border: Border(right: BorderSide(color: AppColors.border)),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          if (country == PhoneCountry.congo)
+            const _Flag()
+          else
+            Text(country.flag, style: const TextStyle(fontSize: 18)),
+          const SizedBox(width: 6),
+          Text(
+            '+${country.dial}',
+            style: const TextStyle(
+              fontSize: 16,
+              fontWeight: FontWeight.w700,
+              color: AppColors.textPrimary,
+            ),
+          ),
+          const Icon(
+            Icons.arrow_drop_down_rounded,
+            color: AppColors.textSecondary,
+            size: 20,
+          ),
+        ],
+      ),
     ),
   );
 }
@@ -348,28 +590,58 @@ class _FlagPainter extends CustomPainter {
   bool shouldRepaint(_FlagPainter old) => false;
 }
 
-/// Saisie d'un numéro congolais (9 chiffres) au format « 82 000 00 00 ».
-class CongoPhoneFormatter extends TextInputFormatter {
-  static const _spacesBefore = {2, 5, 7};
+/// Saisie d'un numéro : chiffres groupés (« 82 000 00 00 » pour la RD Congo).
+/// Un numéro collé avec son indicatif (« +33… », « 0033… ») change le pays.
+class PhonePasteFormatter extends TextInputFormatter {
+  PhonePasteFormatter(this.controller);
+
+  final PhoneController controller;
+
+  static String group(PhoneCountry country, String digits) {
+    if (digits.length > country.min && digits.startsWith('0')) {
+      digits = digits.substring(1);
+    }
+    if (digits.length > country.max + 1) {
+      digits = digits.substring(0, country.max + 1);
+    }
+    final buffer = StringBuffer();
+    for (var i = 0; i < digits.length; i++) {
+      final space = country == PhoneCountry.congo
+          ? const {2, 5, 7}.contains(i)
+          : i > 0 && i % 3 == 0;
+      if (space) buffer.write(' ');
+      buffer.write(digits[i]);
+    }
+    return buffer.toString();
+  }
 
   @override
   TextEditingValue formatEditUpdate(
     TextEditingValue oldValue,
     TextEditingValue newValue,
   ) {
+    var country = controller.country;
     var digits = newValue.text.replaceAll(RegExp(r'\D'), '');
-    // Un 0 initial (« 0812… ») est retiré : l'indicatif +243 le remplace.
-    if (digits.length > 9 && digits.startsWith('0')) {
-      digits = digits.substring(1);
+    final parts = PhoneCountry.split(newValue.text);
+    if (parts == null && newValue.text.trimLeft().startsWith('+')) {
+      // Indicatif en cours de frappe (« +3 ») : on attend la suite.
+      final typed = '+$digits';
+      return TextEditingValue(
+        text: typed,
+        selection: TextSelection.collapsed(offset: typed.length),
+      );
     }
-    if (digits.length > 9) digits = digits.substring(0, 9);
-
-    final buffer = StringBuffer();
-    for (var i = 0; i < digits.length; i++) {
-      if (_spacesBefore.contains(i)) buffer.write(' ');
-      buffer.write(digits[i]);
+    if (parts != null) {
+      // Numéro collé avec son indicatif : il remplace celui affiché.
+      country = parts.$1;
+      digits = parts.$2;
+      if (country != controller.country) {
+        WidgetsBinding.instance.addPostFrameCallback(
+          (_) => controller.country = country,
+        );
+      }
     }
-    final text = buffer.toString();
+    final text = group(country, digits);
     return TextEditingValue(
       text: text,
       selection: TextSelection.collapsed(offset: text.length),

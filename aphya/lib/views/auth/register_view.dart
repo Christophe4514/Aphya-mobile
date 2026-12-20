@@ -51,7 +51,7 @@ class _RegisterViewState extends State<RegisterView> {
       'password1',
       'password2',
     ])
-      k: TextEditingController(),
+      k: k == 'phone' ? PhoneController() : TextEditingController(),
   };
   int _step = 0;
 
@@ -93,8 +93,57 @@ class _RegisterViewState extends State<RegisterView> {
     if (!RegExp(r'^[^@\s]+@[^@\s]+\.[^@\s]+$').hasMatch(text)) {
       return 'Adresse e-mail invalide';
     }
+    final domain = text.split('@').last.toLowerCase();
+    if (_tempDomains.contains(domain)) {
+      return 'Les adresses e-mail temporaires ne sont pas acceptées';
+    }
+    if (_fakeDomains.contains(domain) ||
+        RegExp(r'\.(test|example|invalid|localhost|local)$').hasMatch(domain)) {
+      return "Cette adresse n'est pas réelle";
+    }
+    final fix = _typos[domain];
+    if (fix != null) return 'Vouliez-vous dire …@$fix ?';
     return null;
   }
+
+  // Le serveur fait le contrôle complet (domaine qui reçoit des e-mails, puis code
+  // envoyé à l'adresse) ; ici, les erreurs les plus courantes, avant l'envoi.
+  static const _tempDomains = {
+    'yopmail.com',
+    'yopmail.fr',
+    'mailinator.com',
+    'guerrillamail.com',
+    '10minutemail.com',
+    'temp-mail.org',
+    'tempmail.com',
+    'trashmail.com',
+    'getnada.com',
+    'maildrop.cc',
+    'dispostable.com',
+    'mail.tm',
+    'jetable.org',
+  };
+  static const _fakeDomains = {
+    'example.com',
+    'example.net',
+    'example.org',
+    'exemple.com',
+    'test.com',
+  };
+  static const _typos = {
+    'gmial.com': 'gmail.com',
+    'gmal.com': 'gmail.com',
+    'gmail.co': 'gmail.com',
+    'gmail.fr': 'gmail.com',
+    'gamil.com': 'gmail.com',
+    'gnail.com': 'gmail.com',
+    'yaho.com': 'yahoo.com',
+    'yahoo.co': 'yahoo.com',
+    'hotmial.com': 'hotmail.com',
+    'hotmail.co': 'hotmail.com',
+    'outlok.com': 'outlook.com',
+    'icloud.co': 'icloud.com',
+  };
 
   String? _serverError(String name) {
     final list = _fieldErrors[name];
@@ -162,7 +211,7 @@ class _RegisterViewState extends State<RegisterView> {
     try {
       final step = await SessionScope.read(context).register({
         for (final e in _c.entries) e.key: e.value.text.trim(),
-        'phone': PhoneField.national(_c['phone']!.text),
+        'phone': (_c['phone']! as PhoneController).international,
         'gender': _gender,
         'date_of_birth': _birth!.toIso8601String().substring(0, 10),
       });
@@ -415,7 +464,7 @@ class _RegisterViewState extends State<RegisterView> {
     crossAxisAlignment: CrossAxisAlignment.stretch,
     children: [
       const FieldLabel('Numéro de téléphone'),
-      PhoneField(controller: _c['phone']!),
+      PhoneField(controller: _c['phone']! as PhoneController),
       if (_serverError('phone') != null) _FieldError(_serverError('phone')!),
       _gap(),
       _text(

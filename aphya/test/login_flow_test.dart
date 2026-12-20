@@ -5,6 +5,7 @@ import 'package:aphya/api/api_client.dart';
 import 'package:aphya/api/cart.dart';
 import 'package:aphya/api/session.dart';
 import 'package:aphya/main.dart';
+import 'package:aphya/components/auth_widgets.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
@@ -124,7 +125,10 @@ void main() {
 
     await tester.enterText(field('phone'), '8100');
     await tapVisible(tester, find.text('Se connecter'));
-    expect(find.text('Le numéro doit contenir 9 chiffres'), findsOneWidget);
+    expect(
+      find.text('Pour RD Congo (+243), le numéro a 9 chiffres'),
+      findsOneWidget,
+    );
   });
 
   testWidgets('le numéro est formaté, sans profil à choisir', (tester) async {
@@ -139,9 +143,29 @@ void main() {
     await tester.enterText(password, 'Bon#2026');
     await tapVisible(tester, find.text('Se connecter'));
 
-    expect(logins.single['identifier'], '0810009999');
+    expect(logins.single['identifier'], '+243810009999');
     expect(logins.single.containsKey('role'), isFalse);
     expect(find.text('Bonjour, Marie'), findsOneWidget);
+  });
+
+  testWidgets('un numéro collé avec son indicatif remplace +243', (
+    tester,
+  ) async {
+    await pumpApp(tester);
+    await tester.enterText(field('phone'), '+33 6 12 34 56 78');
+    await tester.pump();
+    await tester.pump();
+    final phone = tester.widget<EditableText>(
+      find.descendant(of: field('phone'), matching: find.byType(EditableText)),
+    );
+    expect(phone.controller.text, '612 345 678');
+    expect(find.text('+33'), findsOneWidget);
+    await tester.enterText(password, 'Bon#2026');
+    await tapVisible(tester, find.text('Se connecter'));
+    expect(logins.single['identifier'], '+33612345678');
+
+    // Même numéro collé au format 00 : le 0 national est retiré.
+    expect(PhoneCountry.split('00243 0812 345 678')?.$2, '0812345678');
   });
 
   testWidgets('une connexion réussie ouvre l\'accueil patient', (tester) async {

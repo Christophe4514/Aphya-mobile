@@ -19,6 +19,7 @@ class LoginView extends StatefulWidget {
 class _LoginViewState extends State<LoginView> {
   final _formKey = GlobalKey<FormState>();
   final _identifier = TextEditingController();
+  final _phone = PhoneController();
   final _password = TextEditingController();
 
   bool _useEmail = false;
@@ -29,6 +30,7 @@ class _LoginViewState extends State<LoginView> {
   @override
   void dispose() {
     _identifier.dispose();
+    _phone.dispose();
     _password.dispose();
     super.dispose();
   }
@@ -50,7 +52,7 @@ class _LoginViewState extends State<LoginView> {
     });
     final identifier = _useEmail
         ? _identifier.text.trim()
-        : PhoneField.national(_identifier.text);
+        : _phone.international;
     try {
       // En cas de succès, l'accueil remplace cet écran (voir _Gate dans main.dart).
       final step = await SessionScope.read(
@@ -77,6 +79,7 @@ class _LoginViewState extends State<LoginView> {
   void _toggleIdentifier() => setState(() {
     _useEmail = !_useEmail;
     _identifier.clear();
+    _phone.clear();
     _error = null;
   });
 
@@ -128,7 +131,7 @@ class _LoginViewState extends State<LoginView> {
                         )
                       : PhoneField(
                           key: const ValueKey('phone'),
-                          controller: _identifier,
+                          controller: _phone,
                         ),
                 ),
                 const SizedBox(height: 18),
