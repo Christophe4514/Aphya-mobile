@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import '../find/route_map_view.dart';
+
 import '../../components/ui.dart';
 import '../../utils/app_colors.dart';
 import 'chat_common.dart';
@@ -324,12 +326,21 @@ class _Content extends StatelessWidget {
             ),
           ],
           actions: [
-            _Btn(
-              'Ouvrir la carte',
-              Icons.map_rounded,
-              () => openLink(context, d['map_url'] as String),
-              filled: true,
-            ),
+            _Btn('Voir sur la carte', Icons.map_rounded, () {
+              final lat = double.tryParse('${d['lat']}');
+              final lng = double.tryParse('${d['lng']}');
+              if (lat == null || lng == null) return;
+              openRoute(
+                context,
+                MapPlace(
+                  name: (d['label'] as String?)?.isNotEmpty == true
+                      ? d['label'] as String
+                      : 'Position partagée',
+                  lat: lat,
+                  lon: lng,
+                ),
+              );
+            }, filled: true),
           ],
         );
       case 'contact':

@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import '../../components/lot_info.dart';
 
@@ -15,9 +16,13 @@ import '../pharma/catalog_widgets.dart';
 import 'orders_view.dart';
 
 /// Mon panier, comme sur le site : un panier par pharmacie, quantités,
-/// contrôle ordonnance et allergies, puis « Réserver » (paiement au retrait).
+/// contrôle ordonnance et allergies, puis « Réserver » (paiement au retrait)
+/// ou « Acheter » (Mobile Money envoyé à la pharmacie, qui confirme la
+/// réception). `buyPharmacyId` ouvre directement le paiement de cette pharmacie.
 class CartView extends StatefulWidget {
-  const CartView({super.key});
+  const CartView({super.key, this.buyPharmacyId});
+
+  final int? buyPharmacyId;
 
   @override
   State<CartView> createState() => _CartViewState();
@@ -30,10 +35,21 @@ class _CartViewState extends State<CartView> {
   int? _busyPharmacy;
   String? _error;
 
+  /// Numéros Mobile Money de chaque pharmacie et opérateurs acceptés.
+  final Map<int, List<Map<String, dynamic>>> _payTo = {};
+  List<Map<String, dynamic>> _operators = const [];
+  bool _autoBuyDone = false;
+
   @override
   void initState() {
     super.initState();
-    WidgetsBinding.instance.addPostFrameCallback((_) => _check());
+    WidgetsBinding.instance.addPostFrameCallback((_) async {
+      await _check();
+      final id = widget.buyPharmacyId;
+      if (!mounted || id == null || _autoBuyDone) return;
+      _autoBuyDone = true;
+      if (CartScope.read(context).byPharmacy.containsKey(id)) _buy(id);
+    });
   }
 
   Future<void> _check() async {
@@ -51,7 +67,13 @@ class _CartViewState extends State<CartView> {
       cart.syncFrom(data);
       setState(() {
         _server.clear();
+        _payTo.clear();
+        _operators = listOf(data['operators']);
         for (final g in listOf(data['groups'])) {
+          final ph = g['pharmacy'];
+          if (ph is Map && ph['id'] is int) {
+            _payTo[ph['id'] as int] = listOf(g['pay_to']);
+          }
           for (final l in listOf(g['lines'])) {
             _server[l['stock_id'] as int] = l;
           }
@@ -76,10 +98,40 @@ class _CartViewState extends State<CartView> {
         '${l.name} : expire le ${n['expiry']}',
   ];
 
+  /// « Acheter » : feuille de paiement Mobile Money, puis commande payée.
+  Future<void> _buy(int pharmacyId) async {
+    final lines =
+        CartScope.read(context).byPharmacy[pharmacyId] ?? const <CartLine>[];
+    if (lines.isEmpty) return;
+    final total = lines.fold<num>(0, (a, l) => a + l.price * l.quantity);
+    final payTo = _payTo[pharmacyId] ?? const [];
+    if (payTo.isEmpty) {
+      showMessage(
+        context,
+        "Cette pharmacie n'a pas encore de numéro Mobile Money : réservez et payez au retrait.",
+      );
+      return;
+    }
+    final payment = await showModalBottomSheet<Map<String, String>>(
+      context: context,
+      isScrollControlled: true,
+      showDragHandle: true,
+      builder: (_) => _BuySheet(
+        pharmacy: lines.first.pharmacy,
+        total: total,
+        payTo: payTo,
+        operators: _operators,
+      ),
+    );
+    if (payment == null || !mounted) return;
+    await _reserve(pharmacyId, payment: payment);
+  }
+
   Future<void> _reserve(
     int pharmacyId, {
     bool confirm = false,
     bool confirmExpiry = false,
+    Map<String, String>? payment,
   }) async {
     final cart = CartScope.read(context);
     final api = SessionScope.read(context).api;
@@ -97,6 +149,7 @@ class _CartViewState extends State<CartView> {
         ...cart.payload(pharmacyId),
         'confirm_allergy': confirm,
         'confirm_expiry': confirmExpiry,
+        if (payment != null) ...{'mode': 'buy', ...payment},
       });
       if (!mounted) return;
       cart.removePharmacy(pharmacyId);
@@ -118,7 +171,12 @@ class _CartViewState extends State<CartView> {
         if (!mounted) return;
         final ok = await _confirmExpiry(e.message);
         if (ok && mounted) {
-          return _reserve(pharmacyId, confirm: confirm, confirmExpiry: true);
+          return _reserve(
+            pharmacyId,
+            confirm: confirm,
+            confirmExpiry: true,
+            payment: payment,
+          );
         }
       } else if (e.needsConfirmation && !confirm) {
         final ok = await _confirmAllergy(e.message);
@@ -127,6 +185,7 @@ class _CartViewState extends State<CartView> {
             pharmacyId,
             confirm: true,
             confirmExpiry: confirmExpiry,
+            payment: payment,
           );
         }
       } else {
@@ -159,7 +218,7 @@ class _CartViewState extends State<CartView> {
             FilledButton(
               style: FilledButton.styleFrom(backgroundColor: AppColors.warning),
               onPressed: () => Navigator.pop(c, true),
-              child: const Text('Réserver'),
+              child: const Text('Continuer'),
             ),
           ],
         ),
@@ -203,7 +262,7 @@ class _CartViewState extends State<CartView> {
     final groups = cart.byPharmacy;
     return AppPage(
       title: 'Mon panier',
-      subtitle: 'Vous payez au retrait, à la pharmacie.',
+      subtitle: 'Réservez (payé au retrait) ou achetez par Mobile Money.',
       actions: [
         if (!cart.isEmpty)
           TextButton.icon(
@@ -287,6 +346,11 @@ class _CartViewState extends State<CartView> {
                       onReserve: _busyPharmacy == null
                           ? () => _reserve(entry.key)
                           : null,
+                      onBuy:
+                          _busyPharmacy == null &&
+                              (_payTo[entry.key] ?? const []).isNotEmpty
+                          ? () => _buy(entry.key)
+                          : null,
                     ),
                     const SizedBox(height: 16),
                   ],
@@ -358,12 +422,14 @@ class _PharmacyCart extends StatelessWidget {
     required this.server,
     required this.busy,
     required this.onReserve,
+    required this.onBuy,
   });
 
   final List<CartLine> lines;
   final Map<int, Map<String, dynamic>> server;
   final bool busy;
   final VoidCallback? onReserve;
+  final VoidCallback? onBuy;
 
   @override
   Widget build(BuildContext context) {
@@ -422,7 +488,7 @@ class _PharmacyCart extends StatelessWidget {
                 Row(
                   children: [
                     const Text(
-                      'Total à payer au retrait',
+                      'Total',
                       style: TextStyle(fontWeight: FontWeight.w700),
                     ),
                     const Spacer(),
@@ -437,27 +503,248 @@ class _PharmacyCart extends StatelessWidget {
                   ],
                 ),
                 const SizedBox(height: 12),
-                FilledButton(
-                  onPressed: onReserve,
-                  child: busy
-                      ? const SizedBox(
-                          height: 24,
-                          width: 24,
-                          child: AphyaLoader(size: 24, light: true),
-                        )
-                      : const Row(
-                          mainAxisAlignment: MainAxisAlignment.center,
-                          children: [
-                            Icon(Icons.event_available_rounded, size: 20),
-                            SizedBox(width: 8),
-                            Text('Réserver'),
-                          ],
+                if (busy)
+                  const SizedBox(
+                    height: 48,
+                    child: Center(child: AphyaLoader(size: 28)),
+                  )
+                else
+                  Row(
+                    children: [
+                      Expanded(
+                        child: OutlinedButton.icon(
+                          onPressed: onReserve,
+                          icon: const Icon(
+                            Icons.event_available_rounded,
+                            size: 19,
+                          ),
+                          label: const Text('Réserver'),
                         ),
+                      ),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: FilledButton.icon(
+                          onPressed: onBuy,
+                          icon: const Icon(
+                            Icons.shopping_bag_rounded,
+                            size: 19,
+                          ),
+                          label: const Text('Acheter'),
+                        ),
+                      ),
+                    ],
+                  ),
+                const SizedBox(height: 8),
+                Text(
+                  onBuy == null
+                      ? 'Réserver : vous payez au retrait. Achat Mobile Money indisponible pour cette pharmacie.'
+                      : 'Réserver : vous payez au retrait. Acheter : vous payez maintenant par Mobile Money.',
+                  textAlign: TextAlign.center,
+                  style: const TextStyle(
+                    color: AppColors.textSecondary,
+                    fontSize: 12,
+                    height: 1.35,
+                  ),
                 ),
               ],
             ),
           ),
         ],
+      ),
+    );
+  }
+}
+
+/// Paiement Mobile Money : numéro(s) de la pharmacie, opérateur, numéro
+/// payeur et référence du SMS de confirmation.
+class _BuySheet extends StatefulWidget {
+  const _BuySheet({
+    required this.pharmacy,
+    required this.total,
+    required this.payTo,
+    required this.operators,
+  });
+
+  final String pharmacy;
+  final num total;
+  final List<Map<String, dynamic>> payTo;
+  final List<Map<String, dynamic>> operators;
+
+  @override
+  State<_BuySheet> createState() => _BuySheetState();
+}
+
+class _BuySheetState extends State<_BuySheet> {
+  final _form = GlobalKey<FormState>();
+  final _phone = TextEditingController();
+  final _ref = TextEditingController();
+  String? _operator;
+
+  @override
+  void initState() {
+    super.initState();
+    _phone.text = SessionScope.read(context).user?.phone ?? '';
+  }
+
+  @override
+  void dispose() {
+    _phone.dispose();
+    _ref.dispose();
+    super.dispose();
+  }
+
+  void _submit() {
+    if (_operator == null) {
+      showMessage(context, "Choisissez l'opérateur utilisé.");
+      return;
+    }
+    if (!(_form.currentState?.validate() ?? false)) return;
+    Navigator.pop(context, {
+      'payment_operator': _operator!,
+      'payment_phone': _phone.text.trim(),
+      'payment_reference': _ref.text.trim(),
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(context).bottom),
+      child: SingleChildScrollView(
+        padding: const EdgeInsets.fromLTRB(20, 0, 20, 24),
+        child: Form(
+          key: _form,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              const Text(
+                'Acheter maintenant',
+                style: TextStyle(
+                  fontFamily: AppTheme.titleFont,
+                  fontSize: 20,
+                  fontWeight: FontWeight.w800,
+                ),
+              ),
+              const SizedBox(height: 4),
+              Text(
+                '${widget.pharmacy} · ${formatF(widget.total)}',
+                style: const TextStyle(color: AppColors.textSecondary),
+              ),
+              const SizedBox(height: 14),
+              Text(
+                '1. Envoyez ${formatF(widget.total)} par Mobile Money à :',
+                style: const TextStyle(fontWeight: FontWeight.w800),
+              ),
+              const SizedBox(height: 8),
+              for (final a in widget.payTo)
+                Container(
+                  margin: const EdgeInsets.only(bottom: 8),
+                  padding: const EdgeInsets.fromLTRB(14, 10, 6, 10),
+                  decoration: BoxDecoration(
+                    color: AppColors.primarySoft,
+                    borderRadius: BorderRadius.circular(14),
+                  ),
+                  child: Row(
+                    children: [
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              '${a['number']}',
+                              style: const TextStyle(
+                                fontWeight: FontWeight.w800,
+                                fontSize: 16,
+                              ),
+                            ),
+                            Text(
+                              [a['provider'], a['holder']]
+                                  .where((e) => '${e ?? ''}'.isNotEmpty)
+                                  .join(' · '),
+                              style: const TextStyle(
+                                color: AppColors.textSecondary,
+                                fontSize: 12.5,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                      IconButton(
+                        tooltip: 'Copier',
+                        onPressed: () {
+                          Clipboard.setData(
+                            ClipboardData(text: '${a['number']}'),
+                          );
+                          showMessage(context, 'Numéro copié.');
+                        },
+                        icon: const Icon(Icons.copy_rounded, size: 19),
+                      ),
+                    ],
+                  ),
+                ),
+              const SizedBox(height: 8),
+              const Text(
+                '2. Indiquez le paiement effectué :',
+                style: TextStyle(fontWeight: FontWeight.w800),
+              ),
+              const SizedBox(height: 8),
+              Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                children: [
+                  for (final o in widget.operators)
+                    ChoiceChip(
+                      label: Text('${o['label']}'),
+                      selected: _operator == o['value'],
+                      onSelected: (_) =>
+                          setState(() => _operator = o['value'] as String),
+                    ),
+                ],
+              ),
+              const SizedBox(height: 12),
+              TextFormField(
+                controller: _phone,
+                keyboardType: TextInputType.phone,
+                decoration: const InputDecoration(
+                  labelText: 'Numéro qui a payé',
+                  prefixIcon: Icon(Icons.phone_android_rounded),
+                ),
+                validator: (v) =>
+                    (v ?? '').replaceAll(RegExp(r'\D'), '').length < 9
+                    ? 'Numéro incomplet.'
+                    : null,
+              ),
+              const SizedBox(height: 12),
+              TextFormField(
+                controller: _ref,
+                textCapitalization: TextCapitalization.characters,
+                decoration: const InputDecoration(
+                  labelText: 'Référence du SMS de confirmation',
+                  prefixIcon: Icon(Icons.receipt_long_rounded),
+                ),
+                validator: (v) => (v ?? '').trim().length < 4
+                    ? 'Recopiez la référence reçue par SMS.'
+                    : null,
+              ),
+              const SizedBox(height: 10),
+              const Text(
+                'La pharmacie vérifie la réception puis confirme votre achat. '
+                'Vous retirez ensuite vos médicaments sans payer.',
+                style: TextStyle(
+                  color: AppColors.textSecondary,
+                  fontSize: 12.5,
+                  height: 1.4,
+                ),
+              ),
+              const SizedBox(height: 16),
+              FilledButton.icon(
+                onPressed: _submit,
+                icon: const Icon(Icons.check_circle_rounded),
+                label: const Text("J'ai payé, valider l'achat"),
+              ),
+            ],
+          ),
+        ),
       ),
     );
   }

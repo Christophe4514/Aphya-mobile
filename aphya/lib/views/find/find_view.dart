@@ -5,6 +5,8 @@ import '../../api/session.dart';
 import '../../components/page.dart';
 import '../../components/ui.dart';
 import '../pharma/pharmacy_shop_view.dart';
+import 'route_map_view.dart';
+import 'package:latlong2/latlong.dart';
 import '../../utils/app_colors.dart';
 import '../../utils/app_theme.dart';
 
@@ -22,6 +24,31 @@ class FindView extends StatefulWidget {
 class _FindViewState extends State<FindView> {
   String _filter = '';
   bool _openOnly = false;
+  LatLng? _me;
+  bool _locating = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _locate(ask: false);
+  }
+
+  /// Ma position : pharmacies triées de la plus proche à la plus éloignée.
+  Future<void> _locate({bool ask = true}) async {
+    setState(() => _locating = true);
+    final pos = await currentPosition(ask: ask);
+    if (!mounted) return;
+    setState(() {
+      _locating = false;
+      if (pos != null) _me = LatLng(pos.latitude, pos.longitude);
+    });
+    if (pos == null && ask) {
+      showMessage(
+        context,
+        'Activez la localisation pour voir les plus proches.',
+      );
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -43,6 +70,22 @@ class _FindViewState extends State<FindView> {
           return (q.isEmpty || text.contains(q)) &&
               (!_openOnly || p['is_open'] == true);
         }).toList();
+        final me = _me;
+        double? dist(Map<String, dynamic> p) =>
+            me != null && MapPlace.hasPosition(p)
+            ? metersBetween(me, MapPlace.fromPharmacy(p).point)
+            : null;
+        if (me != null) {
+          shown.sort(
+            (a, b) => (dist(a) ?? double.infinity).compareTo(
+              dist(b) ?? double.infinity,
+            ),
+          );
+        }
+        final places = [
+          for (final p in shown)
+            if (MapPlace.hasPosition(p)) MapPlace.fromPharmacy(p),
+        ];
         return PageList(
           top: widget.standalone ? 0 : MediaQuery.paddingOf(context).top + 14,
           children: [
@@ -67,7 +110,38 @@ class _FindViewState extends State<FindView> {
                 ),
               ),
             ),
-            const SizedBox(height: 10),
+            const SizedBox(height: 12),
+            if (places.isNotEmpty) ...[
+              PharmaciesMap(
+                places: places,
+                me: me,
+                onSelect: (place) => openRoute(context, place),
+              ),
+              const SizedBox(height: 8),
+            ],
+            Align(
+              alignment: Alignment.centerLeft,
+              child: TextButton.icon(
+                onPressed: _locating ? null : () => _locate(),
+                icon: _locating
+                    ? const SizedBox(
+                        width: 16,
+                        height: 16,
+                        child: CircularProgressIndicator(strokeWidth: 2),
+                      )
+                    : Icon(
+                        me == null
+                            ? Icons.my_location_rounded
+                            : Icons.check_circle_rounded,
+                        size: 18,
+                      ),
+                label: Text(
+                  me == null
+                      ? 'Me localiser pour voir les plus proches'
+                      : 'Triées de la plus proche à la plus éloignée',
+                ),
+              ),
+            ),
             Row(
               children: [
                 FilterChip(
@@ -102,7 +176,7 @@ class _FindViewState extends State<FindView> {
               )
             else
               for (final p in shown) ...[
-                _ShopCard(p: p),
+                _ShopCard(p: p, distance: dist(p)),
                 const SizedBox(height: 10),
               ],
           ],
@@ -113,9 +187,21 @@ class _FindViewState extends State<FindView> {
 }
 
 class _ShopCard extends StatelessWidget {
-  const _ShopCard({required this.p});
+  const _ShopCard({required this.p, this.distance});
 
   final Map<String, dynamic> p;
+
+  /// Distance depuis ma position, en mètres (si connue).
+  final double? distance;
+
+  void _openShop(BuildContext context) => Navigator.of(context).push(
+    MaterialPageRoute(
+      builder: (_) => PharmacyShopView(
+        pharmacyId: p['id'] as int,
+        name: p['name'] as String,
+      ),
+    ),
+  );
 
   @override
   Widget build(BuildContext context) {
@@ -170,6 +256,11 @@ class _ShopCard extends StatelessWidget {
                     ? AppColors.success
                     : AppColors.textSecondary,
               ),
+              if (distance != null)
+                StatusDot(
+                  'À ${formatDistance(distance!)}',
+                  color: AppColors.primary,
+                ),
               StatusDot(
                 products > 0
                     ? '$products produit${products > 1 ? 's' : ''} en vente'
@@ -193,14 +284,7 @@ class _ShopCard extends StatelessWidget {
             children: [
               Expanded(
                 child: FilledButton.icon(
-                  onPressed: () => Navigator.of(context).push(
-                    MaterialPageRoute(
-                      builder: (_) => PharmacyShopView(
-                        pharmacyId: p['id'] as int,
-                        name: p['name'] as String,
-                      ),
-                    ),
-                  ),
+                  onPressed: () => _openShop(context),
                   style: FilledButton.styleFrom(minimumSize: const Size(0, 42)),
                   icon: const Icon(Icons.storefront_rounded, size: 18),
                   label: const Text('Voir la boutique'),
@@ -210,11 +294,10 @@ class _ShopCard extends StatelessWidget {
                 const SizedBox(width: 8),
                 Expanded(
                   child: OutlinedButton.icon(
-                    onPressed: () => launchUrl(
-                      Uri.parse(
-                        'https://www.google.com/maps/dir/?api=1&destination=$lat,$lon',
-                      ),
-                      mode: LaunchMode.externalApplication,
+                    onPressed: () => openRoute(
+                      context,
+                      MapPlace.fromPharmacy(p),
+                      onShop: () => _openShop(context),
                     ),
                     style: OutlinedButton.styleFrom(
                       minimumSize: const Size(0, 42),

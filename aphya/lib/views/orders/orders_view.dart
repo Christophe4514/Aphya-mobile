@@ -1,7 +1,8 @@
 import 'package:flutter/material.dart';
 
 import '../../components/lot_info.dart';
-import 'package:url_launcher/url_launcher.dart';
+
+import '../find/route_map_view.dart';
 
 import '../../api/api_client.dart';
 import '../../api/session.dart';
@@ -288,6 +289,8 @@ class OrderDetailView extends StatelessWidget {
                         child: Text(
                           status == 'paid'
                               ? 'Déjà payée. Donnez ce numéro au comptoir.'
+                              : o['declared_payment'] != null
+                              ? 'Paiement envoyé : la pharmacie le vérifie. Donnez ce numéro au comptoir.'
                               : 'Donnez ce numéro au comptoir. Vous réglerez ${formatF(o['total'] as num)} sur place.',
                           style: const TextStyle(
                             color: Colors.white,
@@ -422,12 +425,8 @@ class OrderDetailView extends StatelessWidget {
                     if (lat != null && lon != null) ...[
                       const SizedBox(height: 12),
                       OutlinedButton.icon(
-                        onPressed: () => launchUrl(
-                          Uri.parse(
-                            'https://www.google.com/maps/dir/?api=1&destination=$lat,$lon',
-                          ),
-                          mode: LaunchMode.externalApplication,
-                        ),
+                        onPressed: () =>
+                            openRoute(context, MapPlace.fromPharmacy(ph)),
                         icon: const Icon(Icons.directions_rounded, size: 18),
                         label: const Text('Itinéraire'),
                       ),
@@ -435,6 +434,35 @@ class OrderDetailView extends StatelessWidget {
                   ],
                 ),
               ),
+              if ((o['payment_help'] ?? '') != '' && o['paid_at'] == '') ...[
+                const SizedBox(height: 10),
+                AppCard(
+                  color: o['declared_payment'] != null
+                      ? AppColors.successSoft
+                      : AppColors.surfaceMuted,
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Icon(
+                        o['declared_payment'] != null
+                            ? Icons.verified_rounded
+                            : Icons.payments_outlined,
+                        size: 20,
+                        color: o['declared_payment'] != null
+                            ? AppColors.success
+                            : AppColors.primary,
+                      ),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: Text(
+                          '${o['payment_help']}',
+                          style: const TextStyle(fontSize: 13, height: 1.4),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
               if (o['paid_at'] != '') ...[
                 const SizedBox(height: 10),
                 Text(

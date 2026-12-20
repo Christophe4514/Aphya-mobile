@@ -85,6 +85,7 @@ Future<void> addToCart(
   Map<String, dynamic> p, {
   int quantity = 1,
   bool confirmed = false,
+  bool buy = false,
 }) async {
   final stockId0 = p['stock_id'] as int?;
   final notice = nearExpiryOf(p);
@@ -112,6 +113,15 @@ Future<void> addToCart(
       max: (p['available'] as int?) ?? Cart.maxPerItem,
     ),
   );
+  if (buy) {
+    // « Acheter » : directement au paiement de cette pharmacie.
+    Navigator.of(context).push(
+      MaterialPageRoute(
+        builder: (_) => CartView(buyPharmacyId: (p['pharmacy_id'] ?? 0) as int),
+      ),
+    );
+    return;
+  }
   final text = now == before
       ? 'Quantité maximale atteinte pour ${p['name']}.'
       : '${p['name']} ajouté au panier.';
@@ -271,22 +281,46 @@ class ProductCard extends StatelessWidget {
               padding: const EdgeInsets.fromLTRB(10, 8, 10, 10),
               child: SizedBox(
                 height: 40,
-                child: FilledButton.icon(
-                  onPressed: () => addToCart(context, p),
-                  style: FilledButton.styleFrom(
-                    minimumSize: const Size(0, 40),
-                    padding: const EdgeInsets.symmetric(horizontal: 8),
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(12),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: OutlinedButton(
+                        onPressed: () => addToCart(context, p),
+                        style: OutlinedButton.styleFrom(
+                          minimumSize: const Size(0, 40),
+                          padding: const EdgeInsets.symmetric(horizontal: 4),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(12),
+                          ),
+                          textStyle: const TextStyle(
+                            fontFamily: AppTheme.bodyFont,
+                            fontSize: 12.5,
+                            fontWeight: FontWeight.w800,
+                          ),
+                        ),
+                        child: const FittedBox(child: Text('Réserver')),
+                      ),
                     ),
-                    textStyle: const TextStyle(
-                      fontFamily: AppTheme.bodyFont,
-                      fontSize: 13.5,
-                      fontWeight: FontWeight.w800,
+                    const SizedBox(width: 6),
+                    Expanded(
+                      child: FilledButton(
+                        onPressed: () => addToCart(context, p, buy: true),
+                        style: FilledButton.styleFrom(
+                          minimumSize: const Size(0, 40),
+                          padding: const EdgeInsets.symmetric(horizontal: 4),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(12),
+                          ),
+                          textStyle: const TextStyle(
+                            fontFamily: AppTheme.bodyFont,
+                            fontSize: 12.5,
+                            fontWeight: FontWeight.w800,
+                          ),
+                        ),
+                        child: const FittedBox(child: Text('Acheter')),
+                      ),
                     ),
-                  ),
-                  icon: const Icon(Icons.add_shopping_cart_rounded, size: 17),
-                  label: const Text('Réserver'),
+                  ],
                 ),
               ),
             ),

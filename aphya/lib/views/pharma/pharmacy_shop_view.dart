@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+import '../find/route_map_view.dart';
+
 import '../../api/cart.dart';
 import '../../api/session.dart';
 import '../../components/page.dart';
@@ -131,12 +133,8 @@ class _PharmacyShopViewState extends State<PharmacyShopView> {
                         if (lat != null && lon != null)
                           Expanded(
                             child: FilledButton.icon(
-                              onPressed: () => launchUrl(
-                                Uri.parse(
-                                  'https://www.google.com/maps/dir/?api=1&destination=$lat,$lon',
-                                ),
-                                mode: LaunchMode.externalApplication,
-                              ),
+                              onPressed: () =>
+                                  openRoute(context, MapPlace.fromPharmacy(ph)),
                               style: FilledButton.styleFrom(
                                 backgroundColor: Colors.white,
                                 foregroundColor: AppColors.primary,

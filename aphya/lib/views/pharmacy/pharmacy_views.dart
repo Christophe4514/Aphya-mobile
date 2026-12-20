@@ -181,8 +181,82 @@ class PharmacyOrderView extends StatelessWidget {
                   '${(o['payment_reference'] as String).isEmpty ? '' : ' · réf. ${o['payment_reference']}'}',
                 ),
               ],
+              if (o['declared_payment'] case final Map<String, dynamic> d)
+                if (actions['pay'] == true) ...[
+                  const SectionTitle('Achat payé par le patient'),
+                  AppCard(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        Text(
+                          '${o['total_label']} envoyés par ${d['operator']} '
+                          'depuis le ${d['phone']}, réf. ${d['reference']}.',
+                          style: const TextStyle(fontWeight: FontWeight.w700),
+                        ),
+                        const SizedBox(height: 6),
+                        const Text(
+                          "Vérifiez dans votre compte Mobile Money que l'argent "
+                          'est bien arrivé avant de confirmer.',
+                          style: TextStyle(color: AppColors.textSecondary),
+                        ),
+                        const SizedBox(height: 12),
+                        FilledButton.icon(
+                          style: FilledButton.styleFrom(
+                            backgroundColor: AppColors.success,
+                          ),
+                          onPressed: () async {
+                            var paper = false;
+                            if (o['paper_needed'] == true) {
+                              paper =
+                                  await showDialog<bool>(
+                                    context: context,
+                                    builder: (c) => AlertDialog(
+                                      title: const Text('Ordonnance papier'),
+                                      content: const Text(
+                                        "Avez-vous contrôlé l'ordonnance papier "
+                                        'du patient ?',
+                                      ),
+                                      actions: [
+                                        TextButton(
+                                          onPressed: () =>
+                                              Navigator.pop(c, false),
+                                          child: const Text('Non'),
+                                        ),
+                                        FilledButton(
+                                          onPressed: () =>
+                                              Navigator.pop(c, true),
+                                          child: const Text('Oui, contrôlée'),
+                                        ),
+                                      ],
+                                    ),
+                                  ) ??
+                                  false;
+                              if (!paper) return;
+                            }
+                            try {
+                              await act({
+                                'action': 'pay',
+                                'payment_method': 'mobile_money',
+                                'payment_operator': d['operator_code'],
+                                'payment_phone': d['phone'],
+                                'payment_reference': d['reference'],
+                                if (paper) 'paper_checked': true,
+                              });
+                            } on ApiException catch (_) {}
+                          },
+                          icon: const Icon(Icons.check_rounded),
+                          label: const Text('Confirmer la réception'),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
               if (actions['pay'] == true) ...[
-                const SectionTitle('Encaisser'),
+                SectionTitle(
+                  o['declared_payment'] != null
+                      ? 'Encaisser autrement'
+                      : 'Encaisser',
+                ),
                 AppCard(
                   child: PaymentForm(
                     options: o['payment_options'] as Map<String, dynamic>,

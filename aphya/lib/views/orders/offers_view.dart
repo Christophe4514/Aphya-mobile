@@ -106,7 +106,7 @@ class _OfferCard extends StatelessWidget {
   final String molecule;
   final bool rx;
 
-  Future<void> _reserve(BuildContext context) async {
+  Future<void> _reserve(BuildContext context, {bool buy = false}) async {
     final ph = offer['pharmacy'] as Map<String, dynamic>;
     final notice = nearExpiryOf(offer);
     final inCart =
@@ -138,6 +138,7 @@ class _OfferCard extends StatelessWidget {
       },
       quantity: qty,
       confirmed: true,
+      buy: buy,
     );
   }
 
@@ -246,10 +247,24 @@ class _OfferCard extends StatelessWidget {
             ),
           ],
           const SizedBox(height: 10),
-          FilledButton.icon(
-            onPressed: () => _reserve(context),
-            icon: const Icon(Icons.add_shopping_cart_rounded, size: 19),
-            label: const Text('Ajouter au panier'),
+          Row(
+            children: [
+              Expanded(
+                child: OutlinedButton.icon(
+                  onPressed: () => _reserve(context),
+                  icon: const Icon(Icons.event_available_rounded, size: 19),
+                  label: const Text('Réserver'),
+                ),
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: FilledButton.icon(
+                  onPressed: () => _reserve(context, buy: true),
+                  icon: const Icon(Icons.shopping_bag_rounded, size: 19),
+                  label: const Text('Acheter'),
+                ),
+              ),
+            ],
           ),
         ],
       ),
@@ -319,7 +334,7 @@ class _QuantitySheetState extends State<_QuantitySheet> {
             const SizedBox(height: 16),
             FilledButton(
               onPressed: () => Navigator.pop(context, _qty),
-              child: const Text('Ajouter au panier'),
+              child: const Text('Continuer'),
             ),
           ],
         ),
