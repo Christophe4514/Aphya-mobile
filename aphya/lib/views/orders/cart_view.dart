@@ -117,6 +117,7 @@ class _CartViewState extends State<CartView> {
       isScrollControlled: true,
       showDragHandle: true,
       builder: (_) => _BuySheet(
+        lines: lines,
         pharmacy: lines.first.pharmacy,
         total: total,
         payTo: payTo,
@@ -555,16 +556,34 @@ class _PharmacyCart extends StatelessWidget {
   }
 }
 
+/// Opérateur Mobile Money deviné d'après un numéro congolais
+/// (Vodacom → M-Pesa, Orange, Airtel, Africell → Afrimoney).
+String? operatorForPhone(String phone) {
+  var d = phone.replaceAll(RegExp(r'\D'), '');
+  if (d.startsWith('243')) d = d.substring(3);
+  if (d.startsWith('0')) d = d.substring(1);
+  if (d.length < 2) return null;
+  return switch (d.substring(0, 2)) {
+    '81' || '82' || '83' => 'mpesa',
+    '80' || '84' || '85' || '89' => 'orange',
+    '97' || '98' || '99' => 'airtel',
+    '90' => 'afrimoney',
+    _ => null,
+  };
+}
+
 /// Paiement Mobile Money : numéro(s) de la pharmacie, opérateur, numéro
 /// payeur et référence du SMS de confirmation.
 class _BuySheet extends StatefulWidget {
   const _BuySheet({
+    required this.lines,
     required this.pharmacy,
     required this.total,
     required this.payTo,
     required this.operators,
   });
 
+  final List<CartLine> lines;
   final String pharmacy;
   final num total;
   final List<Map<String, dynamic>> payTo;
@@ -580,10 +599,29 @@ class _BuySheetState extends State<_BuySheet> {
   final _ref = TextEditingController();
   String? _operator;
 
+  /// Le patient a choisi l'opérateur lui-même : on ne le devine plus.
+  bool _operatorPicked = false;
+  bool _showLines = false;
+
   @override
   void initState() {
     super.initState();
     _phone.text = SessionScope.read(context).user?.phone ?? '';
+    _operator = operatorForPhone(_phone.text);
+    _phone.addListener(() {
+      if (_operatorPicked) return;
+      final guess = operatorForPhone(_phone.text);
+      if (guess != null && guess != _operator) {
+        setState(() => _operator = guess);
+      }
+    });
+  }
+
+  int _boxes() => widget.lines.fold<int>(0, (a, l) => a + l.quantity);
+
+  void _copy(String text, String done) {
+    Clipboard.setData(ClipboardData(text: text));
+    showMessage(context, done);
   }
 
   @override
@@ -602,7 +640,9 @@ class _BuySheetState extends State<_BuySheet> {
     Navigator.pop(context, {
       'payment_operator': _operator!,
       'payment_phone': _phone.text.trim(),
-      'payment_reference': _ref.text.trim(),
+      'payment_reference': _ref.text
+          .replaceAll(RegExp(r'\s+'), '')
+          .toUpperCase(),
     });
   }
 
@@ -625,17 +665,112 @@ class _BuySheetState extends State<_BuySheet> {
                   fontWeight: FontWeight.w800,
                 ),
               ),
-              const SizedBox(height: 4),
-              Text(
-                '${widget.pharmacy} · ${formatF(widget.total)}',
-                style: const TextStyle(color: AppColors.textSecondary),
+              const SizedBox(height: 10),
+              // Récapitulatif : ce que le patient paie, ligne par ligne.
+              InkWell(
+                borderRadius: BorderRadius.circular(14),
+                onTap: () => setState(() => _showLines = !_showLines),
+                child: Container(
+                  padding: const EdgeInsets.fromLTRB(14, 12, 10, 12),
+                  decoration: BoxDecoration(
+                    color: AppColors.surfaceMuted,
+                    borderRadius: BorderRadius.circular(14),
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      Row(
+                        children: [
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  widget.pharmacy,
+                                  style: const TextStyle(
+                                    fontWeight: FontWeight.w800,
+                                  ),
+                                ),
+                                Text(
+                                  '${widget.lines.length} produit${widget.lines.length > 1 ? 's' : ''} · '
+                                  '${_boxes()} boîte${_boxes() > 1 ? 's' : ''}',
+                                  style: const TextStyle(
+                                    color: AppColors.textSecondary,
+                                    fontSize: 12.5,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                          Text(
+                            formatF(widget.total),
+                            style: const TextStyle(
+                              fontFamily: AppTheme.titleFont,
+                              fontSize: 19,
+                              fontWeight: FontWeight.w800,
+                            ),
+                          ),
+                          Icon(
+                            _showLines
+                                ? Icons.expand_less_rounded
+                                : Icons.expand_more_rounded,
+                            color: AppColors.textSecondary,
+                          ),
+                        ],
+                      ),
+                      if (_showLines) ...[
+                        const Divider(height: 16),
+                        for (final l in widget.lines)
+                          Padding(
+                            padding: const EdgeInsets.only(bottom: 4),
+                            child: Row(
+                              children: [
+                                Expanded(
+                                  child: Text(
+                                    '${l.quantity} × ${l.name}',
+                                    style: const TextStyle(fontSize: 13),
+                                  ),
+                                ),
+                                Text(
+                                  formatF(l.price * l.quantity),
+                                  style: const TextStyle(
+                                    fontSize: 13,
+                                    fontWeight: FontWeight.w700,
+                                  ),
+                                ),
+                                const SizedBox(width: 24),
+                              ],
+                            ),
+                          ),
+                      ],
+                    ],
+                  ),
+                ),
               ),
-              const SizedBox(height: 14),
-              Text(
-                '1. Envoyez ${formatF(widget.total)} par Mobile Money à :',
-                style: const TextStyle(fontWeight: FontWeight.w800),
+              const SizedBox(height: 16),
+              Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      '1. Envoyez ${formatF(widget.total)} à :',
+                      style: const TextStyle(fontWeight: FontWeight.w800),
+                    ),
+                  ),
+                  TextButton.icon(
+                    style: TextButton.styleFrom(
+                      visualDensity: VisualDensity.compact,
+                      padding: const EdgeInsets.symmetric(horizontal: 8),
+                    ),
+                    onPressed: () => _copy(
+                      widget.total.round().toString(),
+                      'Montant copié.',
+                    ),
+                    icon: const Icon(Icons.copy_rounded, size: 16),
+                    label: const Text('Montant'),
+                  ),
+                ],
               ),
-              const SizedBox(height: 8),
+              const SizedBox(height: 6),
               for (final a in widget.payTo)
                 Container(
                   margin: const EdgeInsets.only(bottom: 8),
@@ -671,12 +806,8 @@ class _BuySheetState extends State<_BuySheet> {
                       ),
                       IconButton(
                         tooltip: 'Copier',
-                        onPressed: () {
-                          Clipboard.setData(
-                            ClipboardData(text: '${a['number']}'),
-                          );
-                          showMessage(context, 'Numéro copié.');
-                        },
+                        onPressed: () =>
+                            _copy('${a['number']}', 'Numéro copié.'),
                         icon: const Icon(Icons.copy_rounded, size: 19),
                       ),
                     ],
@@ -687,21 +818,7 @@ class _BuySheetState extends State<_BuySheet> {
                 '2. Indiquez le paiement effectué :',
                 style: TextStyle(fontWeight: FontWeight.w800),
               ),
-              const SizedBox(height: 8),
-              Wrap(
-                spacing: 8,
-                runSpacing: 8,
-                children: [
-                  for (final o in widget.operators)
-                    ChoiceChip(
-                      label: Text('${o['label']}'),
-                      selected: _operator == o['value'],
-                      onSelected: (_) =>
-                          setState(() => _operator = o['value'] as String),
-                    ),
-                ],
-              ),
-              const SizedBox(height: 12),
+              const SizedBox(height: 10),
               TextFormField(
                 controller: _phone,
                 keyboardType: TextInputType.phone,
@@ -713,6 +830,25 @@ class _BuySheetState extends State<_BuySheet> {
                     (v ?? '').replaceAll(RegExp(r'\D'), '').length < 9
                     ? 'Numéro incomplet.'
                     : null,
+              ),
+              const SizedBox(height: 10),
+              Wrap(
+                spacing: 6,
+                runSpacing: 6,
+                children: [
+                  for (final o in widget.operators)
+                    ChoiceChip(
+                      label: Text('${o['label']}'),
+                      selected: _operator == o['value'],
+                      showCheckmark: false,
+                      visualDensity: VisualDensity.compact,
+                      materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                      onSelected: (_) => setState(() {
+                        _operatorPicked = true;
+                        _operator = o['value'] as String;
+                      }),
+                    ),
+                ],
               ),
               const SizedBox(height: 12),
               TextFormField(

@@ -114,10 +114,27 @@ Future<void> addToCart(
     ),
   );
   if (buy) {
-    // « Acheter » : directement au paiement de cette pharmacie.
+    // « Acheter » : ajouté au panier, puis payer, voir le panier ou continuer.
+    final pharmacyId = (p['pharmacy_id'] ?? 0) as int;
+    final choice = await showModalBottomSheet<_AfterBuy>(
+      context: context,
+      showDragHandle: true,
+      builder: (_) => _AddedSheet(
+        name: p['name'] as String,
+        lines: cart.byPharmacy[pharmacyId] ?? const [],
+        maxed: now == before,
+      ),
+    );
+    if (!context.mounted ||
+        choice == null ||
+        choice == _AfterBuy.keepShopping) {
+      return;
+    }
     Navigator.of(context).push(
       MaterialPageRoute(
-        builder: (_) => CartView(buyPharmacyId: (p['pharmacy_id'] ?? 0) as int),
+        builder: (_) => CartView(
+          buyPharmacyId: choice == _AfterBuy.pay ? pharmacyId : null,
+        ),
       ),
     );
     return;
@@ -139,6 +156,152 @@ Future<void> addToCart(
         ),
       ),
     );
+}
+
+enum _AfterBuy { pay, cart, keepShopping }
+
+/// Confirmation après « Acheter » : le produit est au panier ; le patient
+/// paie tout de suite, ouvre le panier ou continue ses achats.
+class _AddedSheet extends StatelessWidget {
+  const _AddedSheet({
+    required this.name,
+    required this.lines,
+    required this.maxed,
+  });
+
+  final String name;
+  final List<CartLine> lines;
+  final bool maxed;
+
+  @override
+  Widget build(BuildContext context) {
+    final total = lines.fold<num>(0, (a, l) => a + l.price * l.quantity);
+    final boxes = lines.fold<int>(0, (a, l) => a + l.quantity);
+    final pharmacy = lines.isEmpty ? '' : lines.first.pharmacy;
+    return SafeArea(
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(20, 0, 20, 16),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Row(
+              children: [
+                Container(
+                  width: 46,
+                  height: 46,
+                  decoration: const BoxDecoration(
+                    color: AppColors.successSoft,
+                    shape: BoxShape.circle,
+                  ),
+                  child: const Icon(
+                    Icons.check_rounded,
+                    color: AppColors.success,
+                    size: 28,
+                  ),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        maxed ? 'Déjà au panier' : 'Ajouté au panier',
+                        style: const TextStyle(
+                          fontFamily: AppTheme.titleFont,
+                          fontSize: 19,
+                          fontWeight: FontWeight.w800,
+                        ),
+                      ),
+                      Text(
+                        maxed ? '$name : quantité maximale atteinte.' : name,
+                        style: const TextStyle(color: AppColors.textSecondary),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 14),
+            Container(
+              padding: const EdgeInsets.all(14),
+              decoration: BoxDecoration(
+                color: AppColors.surfaceMuted,
+                borderRadius: BorderRadius.circular(14),
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Text(
+                    pharmacy,
+                    style: const TextStyle(fontWeight: FontWeight.w800),
+                  ),
+                  const SizedBox(height: 6),
+                  for (final l in lines)
+                    Padding(
+                      padding: const EdgeInsets.only(bottom: 3),
+                      child: Row(
+                        children: [
+                          Expanded(
+                            child: Text(
+                              '${l.quantity} × ${l.name}',
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(
+                                color: AppColors.textSecondary,
+                                fontSize: 13,
+                              ),
+                            ),
+                          ),
+                          Text(
+                            formatF(l.price * l.quantity),
+                            style: const TextStyle(fontSize: 13),
+                          ),
+                        ],
+                      ),
+                    ),
+                  const Divider(height: 14),
+                  Row(
+                    children: [
+                      Text(
+                        '$boxes boîte${boxes > 1 ? 's' : ''}',
+                        style: const TextStyle(fontWeight: FontWeight.w700),
+                      ),
+                      const Spacer(),
+                      Text(
+                        formatF(total),
+                        style: const TextStyle(
+                          fontFamily: AppTheme.titleFont,
+                          fontSize: 18,
+                          fontWeight: FontWeight.w800,
+                        ),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(height: 16),
+            FilledButton.icon(
+              onPressed: () => Navigator.pop(context, _AfterBuy.pay),
+              icon: const Icon(Icons.shopping_bag_rounded, size: 20),
+              label: Text('Payer maintenant · ${formatF(total)}'),
+            ),
+            const SizedBox(height: 8),
+            OutlinedButton.icon(
+              onPressed: () => Navigator.pop(context, _AfterBuy.cart),
+              icon: const Icon(Icons.shopping_cart_outlined, size: 20),
+              label: const Text('Voir le panier'),
+            ),
+            TextButton(
+              onPressed: () => Navigator.pop(context, _AfterBuy.keepShopping),
+              child: const Text('Continuer mes achats'),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
 }
 
 /// Carte produit de la grille, comme sur le site : visuel de catégorie,
