@@ -4,6 +4,7 @@ import '../../api/session.dart';
 import '../../components/page.dart';
 import '../../components/pro_shell.dart';
 import '../../components/ui.dart';
+import '../../models/app_user.dart';
 import '../../models/user_role.dart';
 import '../../utils/app_colors.dart';
 import '../emergency/emergency_view.dart';
@@ -11,13 +12,23 @@ import '../profile/notifications_view.dart';
 
 /// Tableau de bord des médecins, pharmacies et banques de sang :
 /// les mêmes chiffres que sur le site, en lecture.
-class ProHomeView extends StatelessWidget {
+class ProHomeView extends StatefulWidget {
   const ProHomeView({super.key});
+
+  @override
+  State<ProHomeView> createState() => _ProHomeViewState();
+}
+
+class _ProHomeViewState extends State<ProHomeView> {
+  /// Gardé pendant le fondu de sortie : à la déconnexion, la session n'a plus
+  /// d'utilisateur alors que cet écran est encore visible un instant.
+  AppUser? _user;
 
   @override
   Widget build(BuildContext context) {
     final session = SessionScope.of(context);
-    final user = session.user!;
+    final user = _user = session.user ?? _user;
+    if (user == null) return const SizedBox.shrink();
     final (icon, hint) = switch (user.role) {
       UserRole.doctor => (Icons.medical_services_outlined, ''),
       UserRole.pharmacy => (Icons.storefront_outlined, ''),
