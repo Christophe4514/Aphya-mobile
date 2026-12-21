@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 
 import '../../components/logout_dialog.dart';
@@ -347,6 +349,7 @@ class _Link extends StatelessWidget {
 /// Ouvre la fenêtre de modification d'un bloc du profil (`photo`, `urgence`…).
 /// Renvoie vrai si l'utilisateur a enregistré.
 Future<bool> editProfileSection(BuildContext context, String key) async {
+  final session = SessionScope.read(context);
   final saved = await showModalBottomSheet<bool>(
     context: context,
     isScrollControlled: true,
@@ -358,6 +361,8 @@ Future<bool> editProfileSection(BuildContext context, String key) async {
     ),
     builder: (_) => _EditSheet(sectionKey: key),
   );
+  // Le Pass santé gardé sur le téléphone suit la modification.
+  if (saved == true && key == 'urgence') unawaited(session.refreshPass());
   return saved == true;
 }
 

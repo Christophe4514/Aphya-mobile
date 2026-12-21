@@ -10,6 +10,7 @@ import '../../components/page.dart';
 import '../../components/ui.dart';
 import '../../utils/app_colors.dart';
 import '../../utils/app_theme.dart';
+import 'pay_sheet.dart';
 
 Color orderColor(String status) => switch (status) {
   'reserved' => AppColors.warning,
@@ -235,14 +236,44 @@ class OrdersView extends StatelessWidget {
 
 /// Détail d'une commande (site : patient/orders/{id}/) : étapes, numéro de retrait,
 /// médicaments, pharmacie et itinéraire, annulation, produit périmé.
-class OrderDetailView extends StatelessWidget {
-  const OrderDetailView({super.key, required this.orderId});
+class OrderDetailView extends StatefulWidget {
+  const OrderDetailView({
+    super.key,
+    required this.orderId,
+    this.payNow = false,
+  });
 
   final int orderId;
+
+  /// « Acheter » : ouvre tout de suite le paiement Mobile Money.
+  final bool payNow;
+
+  @override
+  State<OrderDetailView> createState() => _OrderDetailViewState();
+}
+
+class _OrderDetailViewState extends State<OrderDetailView> {
+  late bool _openPayment = widget.payNow;
+
+  Future<void> _pay(
+    Map<String, dynamic> order,
+    Future<void> Function() reload,
+  ) async {
+    final sent = await showPaySheet(context, order);
+    if (!mounted) return;
+    if (sent) {
+      showMessage(
+        context,
+        'Paiement transmis. La pharmacie vérifie la réception.',
+      );
+    }
+    reload();
+  }
 
   @override
   Widget build(BuildContext context) {
     final api = SessionScope.of(context).api;
+    final orderId = widget.orderId;
     return AppPage(
       title: 'Commande #$orderId',
       backLabel: 'Mes commandes',
@@ -255,6 +286,15 @@ class OrderDetailView extends StatelessWidget {
           final lat = ph['lat'] as num?;
           final lon = ph['lon'] as num?;
           final open = status == 'reserved' || status == 'paid';
+          final canPay = listOf(o['pay_to']).isNotEmpty;
+          if (_openPayment) {
+            _openPayment = false;
+            if (canPay) {
+              WidgetsBinding.instance.addPostFrameCallback((_) {
+                if (mounted) _pay(o, reload);
+              });
+            }
+          }
           return PageList(
             top: 4,
             children: [
@@ -463,6 +503,14 @@ class OrderDetailView extends StatelessWidget {
                   ),
                 ),
               ],
+              if (canPay) ...[
+                const SizedBox(height: 10),
+                FilledButton.icon(
+                  onPressed: () => _pay(o, reload),
+                  icon: const Icon(Icons.phone_android_rounded, size: 19),
+                  label: const Text('Payer maintenant par Mobile Money'),
+                ),
+              ],
               if (o['paid_at'] != '') ...[
                 const SizedBox(height: 10),
                 Text(
@@ -524,7 +572,7 @@ class OrderDetailView extends StatelessWidget {
     );
     if (ok != true || !context.mounted) return;
     try {
-      final res = await api.post('patient/orders/$orderId/cancel/');
+      final res = await api.post('patient/orders/${widget.orderId}/cancel/');
       if (context.mounted) showMessage(context, res['detail'] as String);
       reload();
     } on ApiException catch (e) {
@@ -582,7 +630,7 @@ class OrderDetailView extends StatelessWidget {
     if (message == null || !context.mounted) return;
     try {
       final res = await api.post(
-        'patient/orders/$orderId/items/${item['id']}/claim/',
+        'patient/orders/${widget.orderId}/items/${item['id']}/claim/',
         {'message': message},
       );
       if (context.mounted) showMessage(context, res['detail'] as String);

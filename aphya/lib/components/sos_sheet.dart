@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+import '../api/api_client.dart';
 import '../api/session.dart';
 import '../utils/app_colors.dart';
 import '../utils/app_theme.dart';
@@ -11,6 +12,7 @@ import 'ui.dart';
 /// Urgence : Pass santé (groupe sanguin, allergies) à montrer aux secours
 /// et appel direct de la personne à prévenir. Chaque ligne est cliquable :
 /// elle ouvre la fiche d'urgence pour ajouter ou corriger l'information.
+/// La dernière version enregistrée s'affiche tout de suite, même sans réseau.
 Future<void> showSosSheet(BuildContext context) {
   return showModalBottomSheet<void>(
     context: context,
@@ -29,120 +31,208 @@ class _SosSheet extends StatefulWidget {
 }
 
 class _SosSheetState extends State<_SosSheet> {
-  late Future<Map<String, dynamic>> _future;
+  /// Fiche affichée : celle du serveur, sinon la dernière enregistrée.
+  Map<String, dynamic>? _pass;
+
+  /// Date de la version enregistrée ; null quand la fiche vient du serveur.
+  DateTime? _savedAt;
+  bool _loading = true;
 
   @override
-  void didChangeDependencies() {
-    super.didChangeDependencies();
-    _future = SessionScope.read(context).api.get('patient/dossier/');
+  void initState() {
+    super.initState();
+    _load();
   }
 
-  Future<void> _edit() async {
-    if (await editProfileSection(context, 'urgence') && mounted) {
+  Future<void> _load() async {
+    final session = SessionScope.read(context);
+    setState(() => _loading = true);
+    if (_pass == null) {
+      final saved = await session.savedPass();
+      if (saved != null && mounted) {
+        setState(() {
+          _pass = saved['emergency'] as Map<String, dynamic>;
+          _savedAt = DateTime.tryParse('${saved['saved_at']}');
+        });
+      }
+    }
+    try {
+      final data = await session.loadDossier();
+      if (!mounted) return;
       setState(() {
-        _future = SessionScope.read(context).api.get('patient/dossier/');
+        _pass = (data['emergency'] as Map<String, dynamic>?) ?? const {};
+        _savedAt = null;
       });
+    } on ApiException {
+      // Sans réseau : la version enregistrée, ou un message clair s'il n'y en a pas.
+    } finally {
+      if (mounted) setState(() => _loading = false);
     }
   }
 
+  Future<void> _edit() async {
+    if (await editProfileSection(context, 'urgence') && mounted) _load();
+  }
+
+  static String _date(DateTime d) {
+    String two(int n) => '$n'.padLeft(2, '0');
+    return '${two(d.day)}/${two(d.month)}/${d.year} à ${two(d.hour)}:${two(d.minute)}';
+  }
+
   @override
-  Widget build(BuildContext context) => FutureBuilder<Map<String, dynamic>>(
-    future: _future,
-    builder: (context, snap) {
-      if (!snap.hasData && !snap.hasError) {
-        return const SizedBox(height: 220, child: Center(child: AphyaLoader()));
-      }
-      final e = (snap.data?['emergency'] as Map<String, dynamic>?) ?? const {};
-      final blood = '${e['blood_type'] ?? ''}';
-      final contact = '${e['contact'] ?? ''}'.trim();
-      final phone = '${e['phone'] ?? ''}'.trim().isNotEmpty
-          ? '${e['phone']}'.replaceAll(RegExp(r'[\s.\-]'), '')
-          : _phoneIn(contact);
-      final allergies = ((e['allergies'] as List?) ?? const []).cast<String>();
-      return SafeArea(
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.fromLTRB(20, 0, 20, 20),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              const Eyebrow('Urgence', color: AppColors.danger),
-              const SizedBox(height: 6),
-              const Text(
-                'Pass santé',
-                style: TextStyle(
-                  fontFamily: AppTheme.titleFont,
-                  fontSize: 22,
-                  fontWeight: FontWeight.w700,
+  Widget build(BuildContext context) {
+    final e = _pass;
+    if (e == null) {
+      return _loading
+          ? const SizedBox(height: 220, child: Center(child: AphyaLoader()))
+          : _Unavailable(onRetry: _load);
+    }
+    final blood = '${e['blood_type'] ?? ''}';
+    final contact = '${e['contact'] ?? ''}'.trim();
+    final phone = '${e['phone'] ?? ''}'.trim().isNotEmpty
+        ? '${e['phone']}'.replaceAll(RegExp(r'[\s.\-]'), '')
+        : _phoneIn(contact);
+    final allergies = ((e['allergies'] as List?) ?? const []).cast<String>();
+    return SafeArea(
+      child: SingleChildScrollView(
+        padding: const EdgeInsets.fromLTRB(20, 0, 20, 20),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            const Eyebrow('Urgence', color: AppColors.danger),
+            const SizedBox(height: 6),
+            const Text(
+              'Pass santé',
+              style: TextStyle(
+                fontFamily: AppTheme.titleFont,
+                fontSize: 22,
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+            const SizedBox(height: 4),
+            const Text(
+              'Montrez cet écran aux secours. Touchez une ligne pour la modifier.',
+              style: TextStyle(color: AppColors.textSecondary),
+            ),
+            if (_savedAt != null) ...[
+              const SizedBox(height: 12),
+              AppCard(
+                color: AppColors.warningSoft,
+                child: Text(
+                  'Version enregistrée le ${_date(_savedAt!)}.'
+                  '${_loading ? ' Mise à jour en cours…' : ' Pas de connexion pour la mettre à jour.'}',
+                  style: const TextStyle(
+                    color: AppColors.warning,
+                    fontWeight: FontWeight.w700,
+                    height: 1.4,
+                  ),
                 ),
-              ),
-              const SizedBox(height: 4),
-              const Text(
-                'Montrez cet écran aux secours. Touchez une ligne pour la modifier.',
-                style: TextStyle(color: AppColors.textSecondary),
-              ),
-              const SizedBox(height: 14),
-              _Line(
-                icon: Icons.bloodtype_rounded,
-                label: 'Groupe sanguin',
-                value: blood,
-                empty: 'Ajouter mon groupe sanguin',
-                onTap: _edit,
-              ),
-              const SizedBox(height: 8),
-              _Line(
-                icon: Icons.warning_amber_rounded,
-                label: 'Allergies',
-                value: allergies.join(', '),
-                empty: 'Ajouter mes allergies',
-                onTap: _edit,
-              ),
-              const SizedBox(height: 8),
-              _Line(
-                icon: Icons.person_pin_rounded,
-                label: 'Personne à prévenir',
-                value: [
-                  contact,
-                  if (phone != null && !contact.contains(phone)) phone,
-                ].where((v) => v.isNotEmpty).join(' · '),
-                empty: 'Ajouter la personne à prévenir',
-                onTap: _edit,
-              ),
-              const SizedBox(height: 18),
-              if (phone != null)
-                FilledButton.icon(
-                  onPressed: () => launchUrl(Uri(scheme: 'tel', path: phone)),
-                  style: FilledButton.styleFrom(
-                    backgroundColor: AppColors.danger,
-                    minimumSize: const Size.fromHeight(50),
-                  ),
-                  icon: const Icon(Icons.call_rounded),
-                  label: Text(
-                    contact.isEmpty
-                        ? 'Appeler ma personne à prévenir'
-                        : 'Appeler ${contact.split(RegExp(r'[\s,]')).first}',
-                  ),
-                )
-              else
-                OutlinedButton.icon(
-                  onPressed: _edit,
-                  style: OutlinedButton.styleFrom(
-                    minimumSize: const Size.fromHeight(50),
-                  ),
-                  icon: const Icon(Icons.add_call),
-                  label: const Text('Ajouter le numéro à appeler'),
-                ),
-              const SizedBox(height: 8),
-              TextButton.icon(
-                onPressed: _edit,
-                icon: const Icon(Icons.edit_rounded, size: 18),
-                label: const Text('Modifier mon Pass santé'),
               ),
             ],
-          ),
+            const SizedBox(height: 14),
+            _Line(
+              icon: Icons.bloodtype_rounded,
+              label: 'Groupe sanguin',
+              value: blood,
+              empty: 'Ajouter mon groupe sanguin',
+              onTap: _edit,
+            ),
+            const SizedBox(height: 8),
+            _Line(
+              icon: Icons.warning_amber_rounded,
+              label: 'Allergies',
+              value: allergies.join(', '),
+              empty: 'Ajouter mes allergies',
+              onTap: _edit,
+            ),
+            const SizedBox(height: 8),
+            _Line(
+              icon: Icons.person_pin_rounded,
+              label: 'Personne à prévenir',
+              value: [
+                contact,
+                if (phone != null && !contact.contains(phone)) phone,
+              ].where((v) => v.isNotEmpty).join(' · '),
+              empty: 'Ajouter la personne à prévenir',
+              onTap: _edit,
+            ),
+            const SizedBox(height: 18),
+            if (phone != null)
+              FilledButton.icon(
+                onPressed: () => launchUrl(Uri(scheme: 'tel', path: phone)),
+                style: FilledButton.styleFrom(
+                  backgroundColor: AppColors.danger,
+                  minimumSize: const Size.fromHeight(50),
+                ),
+                icon: const Icon(Icons.call_rounded),
+                label: Text(
+                  contact.isEmpty
+                      ? 'Appeler ma personne à prévenir'
+                      : 'Appeler ${contact.split(RegExp(r'[\s,]')).first}',
+                ),
+              )
+            else
+              OutlinedButton.icon(
+                onPressed: _edit,
+                style: OutlinedButton.styleFrom(
+                  minimumSize: const Size.fromHeight(50),
+                ),
+                icon: const Icon(Icons.add_call),
+                label: const Text('Ajouter le numéro à appeler'),
+              ),
+            const SizedBox(height: 8),
+            TextButton.icon(
+              onPressed: _edit,
+              icon: const Icon(Icons.edit_rounded, size: 18),
+              label: const Text('Modifier mon Pass santé'),
+            ),
+          ],
         ),
-      );
-    },
+      ),
+    );
+  }
+}
+
+/// Fiche introuvable : on le dit, sans laisser croire qu'il n'y a rien à signaler.
+class _Unavailable extends StatelessWidget {
+  const _Unavailable({required this.onRetry});
+
+  final VoidCallback onRetry;
+
+  @override
+  Widget build(BuildContext context) => SafeArea(
+    child: Padding(
+      padding: const EdgeInsets.fromLTRB(20, 0, 20, 20),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          const Eyebrow('Urgence', color: AppColors.danger),
+          const SizedBox(height: 6),
+          const Text(
+            'Pass santé indisponible',
+            style: TextStyle(
+              fontFamily: AppTheme.titleFont,
+              fontSize: 22,
+              fontWeight: FontWeight.w700,
+            ),
+          ),
+          const SizedBox(height: 8),
+          const Text(
+            'Pas de connexion, et aucune version enregistrée sur ce téléphone. '
+            'Allergies et groupe sanguin inconnus : posez la question au patient ou à ses proches.',
+            style: TextStyle(height: 1.45),
+          ),
+          const SizedBox(height: 18),
+          FilledButton.icon(
+            onPressed: onRetry,
+            icon: const Icon(Icons.refresh_rounded, size: 20),
+            label: const Text('Réessayer'),
+          ),
+        ],
+      ),
+    ),
   );
 }
 

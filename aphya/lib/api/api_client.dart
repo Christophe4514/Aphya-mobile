@@ -18,6 +18,10 @@ class ApiException implements Exception {
   final Map<String, dynamic> data;
 
   bool get isUnauthorized => status == 401;
+
+  /// Aucune réponse : on ne sait pas si le serveur a reçu la demande.
+  bool get isOffline => status == null;
+  bool get priceChanged => data['price_changed'] == true;
   bool get needsConfirmation => data['needs_confirmation'] == true;
   bool get needsExpiryConfirmation => data['needs_expiry_confirmation'] == true;
 
@@ -89,6 +93,7 @@ class ApiClient {
   static const _accessKey = 'aphya.access';
   static const _refreshKey = 'aphya.refresh';
   static const _userKey = 'aphya.user';
+  static const _passKey = 'aphya.pass_sante';
 
   final http.Client _http;
   final TokenStore _store;
@@ -126,6 +131,7 @@ class ApiClient {
     await _store.delete(_accessKey);
     await _store.delete(_refreshKey);
     await _store.delete(_userKey);
+    await _store.delete(_passKey);
   }
 
   /// Dernier profil reçu, gardé chiffré pour ouvrir l'application hors ligne.
@@ -139,6 +145,20 @@ class ApiClient {
 
   Future<void> cacheUser(String json) => _store.write(_userKey, json);
 
+  /// Dernier Pass santé reçu, gardé chiffré : il s'affiche même sans réseau.
+  Future<String?> readCachedPass() async {
+    try {
+      return await _store.read(_passKey);
+    } catch (_) {
+      return null;
+    }
+  }
+
+  Future<void> cachePass(String json) async {
+    // Réponse arrivée après la déconnexion : rien ne reste sur le téléphone.
+    if (hasSession) await _store.write(_passKey, json);
+  }
+
   Future<Map<String, dynamic>> get(String path, {Map<String, String>? query}) =>
       _send('GET', path, query: query);
 
@@ -146,6 +166,11 @@ class ApiClient {
     String path, [
     Map<String, dynamic>? body,
   ]) => _send('POST', path, body: body);
+
+  /// Ferme la session sur le serveur. Le jeton est lu au moment de l'envoi :
+  /// il a pu être renouvelé juste avant, et l'ancien ne fermerait rien.
+  Future<Map<String, dynamic>> logout() =>
+      _send('POST', 'logout/', bodyOf: () => {'refresh': _refresh});
 
   /// Envoi de formulaire avec fichiers (multipart).
   Future<Map<String, dynamic>> upload(
@@ -194,6 +219,7 @@ class ApiClient {
     String path, {
     Map<String, String>? query,
     Map<String, dynamic>? body,
+    Map<String, dynamic> Function()? bodyOf,
     Map<String, String>? fields,
     List<UploadFile>? files,
     bool retried = false,
@@ -209,7 +235,7 @@ class ApiClient {
       res = await _request(
         method,
         uri,
-        body: body,
+        body: bodyOf?.call() ?? body,
         fields: fields,
         files: files,
       );
@@ -230,6 +256,7 @@ class ApiClient {
           path,
           query: query,
           body: body,
+          bodyOf: bodyOf,
           fields: fields,
           files: files,
           retried: true,
