@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Bleu APHYA (dégradé du site : #435EBE → #2F3F8F) -->
+    <color name="aphya_primary">#435EBE</color>
+    <color name="aphya_navy">#2F3F8F</color>
+</resources>

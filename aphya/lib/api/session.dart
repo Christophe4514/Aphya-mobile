@@ -1,0 +1,160 @@
+import 'dart:convert';
+
+import 'package:flutter/widgets.dart';
+
+import '../models/app_user.dart';
+import '../models/user_role.dart';
+import 'api_client.dart';
+
+/// Étape supplémentaire demandée par le serveur après le mot de passe :
+/// vérification de l'e-mail (patient) ou code de connexion (deux étapes).
+class LoginStep {
+  const LoginStep({
+    required this.kind,
+    required this.challenge,
+    required this.message,
+    this.email = '',
+  });
+
+  factory LoginStep.fromJson(Map<String, dynamic> j) => LoginStep(
+    kind: j['step'] as String,
+    challenge: j['challenge'] as String,
+    message: (j['detail'] ?? '') as String,
+    email: (j['email'] ?? '') as String,
+  );
+
+  final String kind; // verify_email | two_factor
+  final String challenge;
+  final String message;
+  final String email;
+
+  String get title =>
+      kind == 'two_factor' ? 'Code de connexion' : 'Vérifiez votre e-mail';
+}
+
+/// Utilisateur connecté, partagé par toute l'application.
+class Session extends ChangeNotifier {
+  Session({ApiClient? api}) : api = api ?? ApiClient() {
+    this.api.onSessionExpired = () {
+      _user = null;
+      notifyListeners();
+    };
+  }
+
+  final ApiClient api;
+  AppUser? _user;
+  bool _restoring = true;
+
+  AppUser? get user => _user;
+  bool get isRestoring => _restoring;
+  bool get isLoggedIn => _user != null;
+
+  /// Reprend la session enregistrée sur le téléphone. L'utilisateur reste
+  /// connecté tant qu'il ne s'est pas déconnecté lui-même (ou à distance) :
+  /// sans réseau, l'application s'ouvre avec le dernier profil connu.
+  Future<void> restore() async {
+    try {
+      await api.loadTokens();
+      if (api.hasSession) {
+        try {
+          _setUser(await api.get('me/'));
+        } on ApiException catch (e) {
+          if (e.isUnauthorized || !api.hasSession) {
+            _user = null;
+          } else {
+            final cached = await api.readCachedUser();
+            _user = cached == null
+                ? null
+                : AppUser.fromJson(jsonDecode(cached) as Map<String, dynamic>);
+          }
+        }
+      }
+    } catch (_) {
+      _user = null;
+    } finally {
+      _restoring = false;
+      notifyListeners();
+    }
+  }
+
+  /// Renvoie null si la connexion est faite, sinon l'étape à compléter.
+  Future<LoginStep?> login({
+    required String identifier,
+    required String password,
+    UserRole? role,
+  }) async {
+    // Sans profil choisi, le serveur ouvre l'espace du compte (comme le site).
+    final data = await api.post('login/', {
+      'identifier': identifier,
+      'password': password,
+      if (role != null) 'role': role.code,
+    });
+    return _handle(data);
+  }
+
+  Future<LoginStep?> verifyCode(LoginStep step, String code) async => _handle(
+    await api.post('login/code/', {'challenge': step.challenge, 'code': code}),
+  );
+
+  Future<String> resendCode(LoginStep step) async {
+    final data = await api.post('login/resend/', {'challenge': step.challenge});
+    return (data['detail'] ?? 'Code renvoyé.') as String;
+  }
+
+  /// Inscription patient : renvoie l'étape de vérification de l'e-mail.
+  Future<LoginStep> register(Map<String, dynamic> fields) async {
+    final data = await api.post('register/', fields);
+    return LoginStep.fromJson(data);
+  }
+
+  Future<LoginStep?> _handle(Map<String, dynamic> data) async {
+    if (data['step'] != null) return LoginStep.fromJson(data);
+    await api.saveTokens(data['access'] as String, data['refresh'] as String);
+    _setUser(data['user'] as Map<String, dynamic>);
+    notifyListeners();
+    return null;
+  }
+
+  /// Met à jour l'utilisateur (après activation du compte, par exemple).
+  void updateUser(Map<String, dynamic> json) {
+    _setUser(json);
+    notifyListeners();
+  }
+
+  void _setUser(Map<String, dynamic> json) {
+    _user = AppUser.fromJson(json);
+    api.cacheUser(jsonEncode(json)).catchError((_) {});
+  }
+
+  Future<void> logout() async {
+    final refresh = api.refreshToken;
+    if (refresh != null) {
+      try {
+        // Le serveur annule le jeton : il ne pourra plus servir, même volé.
+        await api.post('logout/', {'refresh': refresh});
+      } on ApiException {
+        // Hors ligne : les jetons sont tout de même effacés du téléphone.
+      }
+    }
+    await api.clearTokens();
+    _user = null;
+    notifyListeners();
+  }
+}
+
+/// Accès à la session depuis n'importe quel écran.
+class SessionScope extends InheritedNotifier<Session> {
+  const SessionScope({
+    super.key,
+    required Session session,
+    required super.child,
+  }) : super(notifier: session);
+
+  static Session of(BuildContext context) =>
+      context.dependOnInheritedWidgetOfExactType<SessionScope>()!.notifier!;
+
+  static Session read(BuildContext context) =>
+      (context.getElementForInheritedWidgetOfExactType<SessionScope>()!.widget
+              as SessionScope)
+          .notifier!;
+}
