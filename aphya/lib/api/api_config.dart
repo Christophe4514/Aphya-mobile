@@ -12,11 +12,7 @@ abstract final class ApiConfig {
 
   static String get baseUrl {
     if (_fromBuild.isNotEmpty) return _fromBuild.replaceAll(RegExp(r'/+$'), '');
-    if (kIsWeb) return 'http://localhost:8000';
-    if (defaultTargetPlatform == TargetPlatform.android) {
-      return 'http://10.0.2.2:8000';
-    }
-    return 'http://localhost:8000';
+    return 'http://192.168.1.149:8000';
   }
 
   /// Vrai si la connexion au serveur est chiffrée (HTTPS), si l'on développe,
