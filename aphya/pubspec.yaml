@@ -24,6 +24,7 @@ dependencies:
   device_info_plus: ^13.3.0
   flutter_map: ^8.4.0
   latlong2: ^0.10.1
+  flutter_svg: ^2.6.0
 
 dev_dependencies:
   flutter_test:
@@ -34,6 +35,12 @@ dev_dependencies:
 flutter:
 
   uses-material-design: true
+
+  # Illustrations de l'inscription et du suivi du cycle (SVG, en local).
+  assets:
+    - assets/illustrations/
+    - assets/illustrations/icons/
+    - assets/illustrations/symptoms/
 
   fonts:
     - family: PlusJakartaSans

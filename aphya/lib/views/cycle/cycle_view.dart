@@ -7,9 +7,10 @@ import '../../components/dynamic_form.dart';
 import '../../components/ui.dart';
 import '../../utils/app_colors.dart';
 import '../../utils/app_theme.dart';
+import 'cycle_today.dart';
 
-const _periodColor = AppColors.danger;
-const _fertileColor = AppColors.primary;
+const _periodColor = AppColors.coral;
+const _fertileColor = AppColors.fertile;
 
 /// Suivi des règles : même calcul que sur le site (moyennes, fenêtre fertile, ovulation).
 class CycleView extends StatefulWidget {
@@ -100,6 +101,85 @@ class _CycleViewState extends State<CycleView> {
     }
   }
 
+  /// Calendrier plein écran « Modifier les règles ».
+  Future<void> _editPeriods() async {
+    final api = SessionScope.read(context).api;
+    final saved = await Navigator.of(context).push<String>(
+      MaterialPageRoute(
+        fullscreenDialog: true,
+        builder: (_) => EditPeriodsView(api: api),
+      ),
+    );
+    if (saved == null || !mounted) return;
+    if (saved.isNotEmpty) showMessage(context, saved);
+    _loader.currentState?.reload();
+  }
+
+  /// Mise à jour partielle de la journée d'aujourd'hui (symptômes, rapport, test).
+  Future<Map<String, dynamic>> _saveToday(Map<String, dynamic> body) {
+    final now = DateTime.now();
+    return SessionScope.read(
+      context,
+    ).api.post('patient/cycle/day/${_iso(now)}/', body);
+  }
+
+  Future<void> _afterSheet(String? message) async {
+    if (message == null || !mounted) return;
+    if (message.isNotEmpty) showMessage(context, message);
+    _loader.currentState?.reload();
+  }
+
+  Future<void> _symptoms(Map<String, dynamic> d) async {
+    final today = (d['today'] as Map?)?.cast<String, dynamic>() ?? const {};
+    final labels = d['labels'] as Map<String, dynamic>;
+    final message = await showSymptomsSheet(
+      context,
+      options: listOf(labels['symptoms']),
+      current: [for (final s in (today['symptoms'] as List? ?? const [])) '$s'],
+      save: (list) => _saveToday({'symptoms': list}),
+    );
+    await _afterSheet(message);
+  }
+
+  Future<void> _sex(Map<String, dynamic> d) async {
+    final today = (d['today'] as Map?)?.cast<String, dynamic>() ?? const {};
+    final message = await showChoiceSheet(
+      context,
+      title: 'Rapport sexuel aujourd’hui ?',
+      current: '${today['sex'] ?? ''}',
+      options: const [
+        ('protected', 'Protégé', Icons.verified_user_rounded),
+        ('unprotected', 'Non protégé', Icons.favorite_rounded),
+        ('', 'Aucun rapport', Icons.do_not_disturb_on_outlined),
+      ],
+      save: (v) => _saveToday({'sex': v}),
+    );
+    await _afterSheet(message);
+  }
+
+  Future<void> _test(Map<String, dynamic> d) async {
+    final today = (d['today'] as Map?)?.cast<String, dynamic>() ?? const {};
+    final labels = d['labels'] as Map<String, dynamic>;
+    final message = await showChoiceSheet(
+      context,
+      title: 'Avez-vous fait un test aujourd’hui ?',
+      current: '${today['test'] ?? ''}',
+      options: [
+        for (final o in listOf(labels['tests']))
+          (
+            '${o['value']}',
+            '${o['label']}',
+            '${o['value']}'.startsWith('pregnancy')
+                ? Icons.pregnant_woman_rounded
+                : Icons.science_rounded,
+          ),
+        ('', 'Aucun test', Icons.do_not_disturb_on_outlined),
+      ],
+      save: (v) => _saveToday({'test': v}),
+    );
+    await _afterSheet(message);
+  }
+
   Future<void> _openDay(String iso, Map<String, dynamic> labels) async {
     final saved = await Navigator.of(context).push<bool>(
       MaterialPageRoute(
@@ -113,7 +193,17 @@ class _CycleViewState extends State<CycleView> {
   Widget build(BuildContext context) {
     final api = SessionScope.of(context).api;
     return Scaffold(
+      extendBodyBehindAppBar: true,
+      backgroundColor: AppColors.background,
       appBar: AppBar(
+        // Transparente sur le dégradé, rose pâle quand le contenu passe dessous.
+        backgroundColor: WidgetStateColor.resolveWith(
+          (states) => states.contains(WidgetState.scrolledUnder)
+              ? AppColors.coralSoft
+              : Colors.transparent,
+        ),
+        surfaceTintColor: Colors.transparent,
+        scrolledUnderElevation: 0,
         title: const Text('Mon cycle'),
         actions: [
           IconButton(
@@ -146,147 +236,180 @@ class _CycleViewState extends State<CycleView> {
           final todayIso =
               '${today.year}-${today.month.toString().padLeft(2, '0')}-${today.day.toString().padLeft(2, '0')}';
           return ListView(
-            padding: const EdgeInsets.fromLTRB(16, 12, 16, 32),
+            padding: EdgeInsets.zero,
             children: [
-              _StatusCard(
-                d: d,
-                onEditLast: d['last_period'] is Map
-                    ? () => _editPeriod(
-                        (d['last_period'] as Map).cast<String, dynamic>(),
-                      )
-                    : null,
-              ),
-              const SizedBox(height: 12),
-              Row(
-                children: [
-                  Expanded(
-                    child: FilledButton(
-                      style: FilledButton.styleFrom(
-                        backgroundColor: inPeriod
-                            ? AppColors.navy
-                            : _periodColor,
-                        padding: const EdgeInsets.symmetric(horizontal: 8),
-                      ),
-                      onPressed: () => _period(inPeriod ? 'end' : 'start'),
-                      child: Text(
-                        inPeriod ? 'Fin des règles' : 'Début des règles',
-                      ),
-                    ),
-                  ),
-                  const SizedBox(width: 10),
-                  Expanded(
-                    child: OutlinedButton(
-                      style: OutlinedButton.styleFrom(
-                        padding: const EdgeInsets.symmetric(horizontal: 8),
-                      ),
-                      onPressed: () => _openDay(todayIso, labels),
-                      child: const Text('Noter le jour'),
-                    ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 18),
-              Row(
-                children: [
-                  IconButton(
-                    onPressed: () => _shift(-1),
-                    icon: const Icon(Icons.chevron_left),
-                  ),
-                  Expanded(
-                    child: Text(
-                      _monthLabel(_month),
-                      textAlign: TextAlign.center,
-                      style: const TextStyle(
-                        fontWeight: FontWeight.w800,
-                        fontSize: 16,
-                      ),
-                    ),
-                  ),
-                  IconButton(
-                    onPressed: () => _shift(1),
-                    icon: const Icon(Icons.chevron_right),
-                  ),
-                ],
-              ),
-              _MonthGrid(
-                weeks: (d['weeks'] as List).cast<List>(),
+              CycleHero(
+                data: d,
                 onDay: (iso) => _openDay(iso, labels),
+                onEditPeriods: _editPeriods,
+                onSymptoms: () => _symptoms(d),
+                onSex: () => _sex(d),
+                onTest: () => _test(d),
               ),
-              const SizedBox(height: 8),
-              const Wrap(
-                spacing: 14,
-                runSpacing: 6,
-                children: [
-                  _Legend(color: _periodColor, label: 'Règles'),
-                  _Legend(
-                    color: _periodColor,
-                    label: 'Règles prévues',
-                    outline: true,
-                  ),
-                  _Legend(
-                    color: _fertileColor,
-                    label: 'Fenêtre fertile',
-                    outline: true,
-                  ),
-                  _Legend(color: _fertileColor, label: 'Ovulation'),
-                ],
-              ),
-              const SectionTitle('Mes règles'),
-              if (listOf(d['periods']).isEmpty)
-                const EmptyState(
-                  icon: Icons.water_drop_outlined,
-                  title: 'Aucune règle notée',
-                  message:
-                      'Notez le premier jour de vos règles : les prévisions se calculent à partir de là.',
-                )
-              else
-                AppCard(
-                  padding: EdgeInsets.zero,
-                  child: Column(
-                    children: [
-                      for (final (i, p) in listOf(d['periods']).indexed) ...[
-                        if (i > 0) const Divider(height: 1),
-                        ListTile(
-                          onTap: () => _editPeriod(p),
-                          title: Text(
-                            _periodLabel(p),
-                            style: const TextStyle(fontWeight: FontWeight.w700),
-                          ),
-                          subtitle: Text(
-                            [
-                              p['flow'] as String,
-                              if (p['length'] != null) '${p['length']} jours',
-                            ].join(' · '),
-                          ),
-                          trailing: Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              IconButton(
-                                tooltip: 'Modifier',
-                                icon: const Icon(Icons.edit_calendar_outlined),
-                                onPressed: () => _editPeriod(p),
+              Container(
+                transform: Matrix4.translationValues(0, -18, 0),
+                decoration: const BoxDecoration(
+                  color: AppColors.background,
+                  borderRadius: BorderRadius.vertical(top: Radius.circular(26)),
+                ),
+                padding: const EdgeInsets.fromLTRB(16, 22, 16, 32),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    _StatusCard(
+                      d: d,
+                      onEditLast: d['last_period'] is Map
+                          ? () => _editPeriod(
+                              (d['last_period'] as Map).cast<String, dynamic>(),
+                            )
+                          : null,
+                    ),
+                    const SizedBox(height: 12),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: FilledButton(
+                            style: FilledButton.styleFrom(
+                              backgroundColor: inPeriod
+                                  ? AppColors.navy
+                                  : _periodColor,
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 8,
                               ),
-                              IconButton(
-                                tooltip: 'Supprimer',
-                                icon: const Icon(Icons.delete_outline),
-                                color: AppColors.danger,
-                                onPressed: () => _deletePeriod(p),
+                            ),
+                            onPressed: () =>
+                                _period(inPeriod ? 'end' : 'start'),
+                            child: Text(
+                              inPeriod ? 'Fin des règles' : 'Début des règles',
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: 10),
+                        Expanded(
+                          child: OutlinedButton(
+                            style: OutlinedButton.styleFrom(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 8,
                               ),
-                            ],
+                            ),
+                            onPressed: () => _openDay(todayIso, labels),
+                            child: const Text('Noter le jour'),
                           ),
                         ),
                       ],
-                    ],
-                  ),
-                ),
-              const SizedBox(height: 14),
-              const Text(
-                "Ces prévisions sont des estimations. Elles ne remplacent pas une contraception "
-                "ni l'avis d'un médecin.",
-                style: TextStyle(
-                  color: AppColors.textSecondary,
-                  fontSize: 12.5,
-                  height: 1.45,
+                    ),
+                    const SizedBox(height: 18),
+                    Row(
+                      children: [
+                        IconButton(
+                          onPressed: () => _shift(-1),
+                          icon: const Icon(Icons.chevron_left),
+                        ),
+                        Expanded(
+                          child: Text(
+                            _monthLabel(_month),
+                            textAlign: TextAlign.center,
+                            style: const TextStyle(
+                              fontWeight: FontWeight.w800,
+                              fontSize: 16,
+                            ),
+                          ),
+                        ),
+                        IconButton(
+                          onPressed: () => _shift(1),
+                          icon: const Icon(Icons.chevron_right),
+                        ),
+                      ],
+                    ),
+                    _MonthGrid(
+                      weeks: (d['weeks'] as List).cast<List>(),
+                      onDay: (iso) => _openDay(iso, labels),
+                    ),
+                    const SizedBox(height: 8),
+                    const Wrap(
+                      spacing: 14,
+                      runSpacing: 6,
+                      children: [
+                        _Legend(color: _periodColor, label: 'Règles'),
+                        _Legend(
+                          color: _periodColor,
+                          label: 'Règles prévues',
+                          outline: true,
+                        ),
+                        _Legend(
+                          color: _fertileColor,
+                          label: 'Fenêtre fertile',
+                          outline: true,
+                        ),
+                        _Legend(color: _fertileColor, label: 'Ovulation'),
+                      ],
+                    ),
+                    const SectionTitle('Mes règles'),
+                    if (listOf(d['periods']).isEmpty)
+                      const EmptyState(
+                        icon: Icons.water_drop_outlined,
+                        title: 'Aucune règle notée',
+                        message:
+                            'Notez le premier jour de vos règles : les prévisions se calculent à partir de là.',
+                      )
+                    else
+                      AppCard(
+                        padding: EdgeInsets.zero,
+                        child: Column(
+                          children: [
+                            for (final (i, p) in listOf(
+                              d['periods'],
+                            ).indexed) ...[
+                              if (i > 0) const Divider(height: 1),
+                              ListTile(
+                                onTap: () => _editPeriod(p),
+                                title: Text(
+                                  _periodLabel(p),
+                                  style: const TextStyle(
+                                    fontWeight: FontWeight.w700,
+                                  ),
+                                ),
+                                subtitle: Text(
+                                  [
+                                    p['flow'] as String,
+                                    if (p['length'] != null)
+                                      '${p['length']} jours',
+                                  ].join(' · '),
+                                ),
+                                trailing: Row(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    IconButton(
+                                      tooltip: 'Modifier',
+                                      icon: const Icon(
+                                        Icons.edit_calendar_outlined,
+                                      ),
+                                      onPressed: () => _editPeriod(p),
+                                    ),
+                                    IconButton(
+                                      tooltip: 'Supprimer',
+                                      icon: const Icon(Icons.delete_outline),
+                                      color: AppColors.danger,
+                                      onPressed: () => _deletePeriod(p),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ],
+                          ],
+                        ),
+                      ),
+                    const SizedBox(height: 14),
+                    const Text(
+                      "Ces prévisions sont des estimations. Elles ne remplacent pas une contraception "
+                      "ni l'avis d'un médecin.",
+                      style: TextStyle(
+                        color: AppColors.textSecondary,
+                        fontSize: 12.5,
+                        height: 1.45,
+                      ),
+                    ),
+                  ],
                 ),
               ),
             ],

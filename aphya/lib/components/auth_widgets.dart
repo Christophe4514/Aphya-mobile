@@ -356,9 +356,13 @@ class PhoneField extends StatelessWidget {
     required this.controller,
     this.validator,
     this.textInputAction = TextInputAction.next,
+    this.autofocus = false,
   });
 
   final PhoneController controller;
+
+  /// Met le curseur dans le champ à l'ouverture de l'écran.
+  final bool autofocus;
   final FormFieldValidator<String>? validator;
   final TextInputAction textInputAction;
 
@@ -394,6 +398,7 @@ class PhoneField extends StatelessWidget {
     listenable: controller,
     builder: (context, _) => TextFormField(
       controller: controller,
+      autofocus: autofocus,
       keyboardType: TextInputType.phone,
       textInputAction: textInputAction,
       autofillHints: const [AutofillHints.telephoneNumber],
@@ -660,6 +665,7 @@ class PasswordField extends StatefulWidget {
     this.textInputAction = TextInputAction.done,
     this.newPassword = false,
     this.errorText,
+    this.autofocus = false,
   });
 
   final TextEditingController controller;
@@ -669,6 +675,7 @@ class PasswordField extends StatefulWidget {
   final TextInputAction textInputAction;
   final bool newPassword;
   final String? errorText;
+  final bool autofocus;
 
   @override
   State<PasswordField> createState() => _PasswordFieldState();
@@ -680,6 +687,7 @@ class _PasswordFieldState extends State<PasswordField> {
   @override
   Widget build(BuildContext context) => TextFormField(
     controller: widget.controller,
+    autofocus: widget.autofocus,
     obscureText: _hidden,
     textInputAction: widget.textInputAction,
     autofillHints: [
