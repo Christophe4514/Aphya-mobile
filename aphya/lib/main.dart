@@ -6,6 +6,7 @@ import 'api/cart.dart';
 import 'api/session.dart';
 import 'components/aphya_logo.dart';
 import 'models/user_role.dart';
+import 'utils/altgr_input.dart';
 import 'utils/app_theme.dart';
 import 'utils/responsive.dart';
 import 'views/auth/login_view.dart';
@@ -16,6 +17,8 @@ import 'views/pharmacy/pharmacy_views.dart';
 import 'views/pro/pro_home_view.dart';
 
 void main() {
+  WidgetsFlutterBinding.ensureInitialized();
+  enableAltGrInput();
   runApp(AphyaApp(session: Session()..restore()));
 }
 
