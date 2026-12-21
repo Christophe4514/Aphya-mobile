@@ -1,36 +1,34 @@
 import 'package:flutter/material.dart';
 
-/// Palette Aphya, relevée sur la maquette « connexion et accueil ».
+/// Palette APHYA, identique à l'espace patient du site (patient_ui.css) :
+/// bleu #2563EB, bleu nuit #1E3A8A, ardoise, rouge réservé à l'urgence.
 abstract final class AppColors {
   // Marque
-  static const Color navy = Color(0xFF0B1B3A);
-  static const Color navySoft = Color(0xFF1E2D4D);
-  static const Color brandBlue = Color(0xFF2196F3); // croix du logo
-  static const Color accent = Color(
-    0xFFF59E0B,
-  ); // « APHYA », avatar, groupe sanguin
+  static const Color primary = Color(0xFF2563EB);
+  static const Color navy = Color(0xFF1E3A8A);
+  static const Color primarySoft = Color(0xFFEFF4FF);
+  static const Color primaryDark = Color(0xFF1D4ED8);
+  static const Color ink = Color(0xFF0B1B3F);
+  static const Color primaryLine = Color(0xFFBFDBFE);
 
-  // Actions
-  static const Color primary = Color(0xFF1D5FD1);
-  static const Color primarySoft = Color(0xFFE7EFFD);
-
-  // États / catégories
-  static const Color danger = Color(0xFFC62828);
-  static const Color dangerSoft = Color(0xFFFCE9E9);
-  static const Color dangerText = Color(0xFF8B1A1A);
-  static const Color success = Color(0xFF1E8E5A);
-  static const Color successSoft = Color(0xFFE3F4EC);
-  static const Color warning = Color(0xFFB26A00);
-  static const Color warningSoft = Color(0xFFFDF1DC);
+  // Urgence et états
+  static const Color danger = Color(0xFFDC2626);
+  static const Color dangerSoft = Color(0xFFFEF2F2);
+  static const Color dangerText = Color(0xFF991B1B);
+  static const Color success = Color(0xFF15803D);
+  static const Color successSoft = Color(0xFFECFDF3);
+  static const Color warning = Color(0xFFB45309);
+  static const Color warningSoft = Color(0xFFFFF7ED);
 
   // Surfaces
-  static const Color background = Color(0xFFF1F5FA);
+  static const Color background = Color(0xFFF8FAFC);
   static const Color surface = Colors.white;
-  static const Color surfaceMuted = Color(0xFFF3F6FA);
-  static const Color border = Color(0xFFDCE1EA);
+  static const Color surfaceMuted = Color(0xFFF1F5F9);
+  static const Color border = Color(0xFFE2E8F0);
 
   // Texte
-  static const Color textPrimary = Color(0xFF0B1B3A);
-  static const Color textSecondary = Color(0xFF5B6478);
-  static const Color textHint = Color(0xFF8A93A6);
+  static const Color textPrimary = Color(0xFF0F172A);
+  static const Color textBody = Color(0xFF334155);
+  static const Color textSecondary = Color(0xFF64748B);
+  static const Color textHint = Color(0xFF94A3B8);
 }
