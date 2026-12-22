@@ -52,8 +52,13 @@ class SurveySlide {
     for (final v in (raw['exclusive'] as List? ?? const [])) '$v',
   ];
 
-  Map<String, List<String>> get when {
-    final w = raw['when'];
+  Map<String, List<String>> get when => _conditions('when');
+
+  /// Masquée si toutes ces conditions sont vraies.
+  Map<String, List<String>> get unless => _conditions('unless');
+
+  Map<String, List<String>> _conditions(String key) {
+    final w = raw[key];
     if (w is! Map) return const {};
     return {
       for (final e in w.entries)
@@ -76,13 +81,23 @@ class SurveySlide {
   String _s(String key) => '${raw[key] ?? ''}';
 }
 
-/// Même règle que `_visible` côté serveur.
+/// Même règle que `_visible` côté serveur (`when`, puis `unless`).
 bool surveyVisible(
   SurveySlide slide,
   Map<String, dynamic> answers,
   String? gender,
 ) {
-  for (final e in slide.when.entries) {
+  if (!_matches(slide.when, answers, gender)) return false;
+  final unless = slide.unless;
+  return unless.isEmpty || !_matches(unless, answers, gender);
+}
+
+bool _matches(
+  Map<String, List<String>> conditions,
+  Map<String, dynamic> answers,
+  String? gender,
+) {
+  for (final e in conditions.entries) {
     final value = e.key == 'gender' ? gender : answers[e.key];
     final values = value is List ? value : [value];
     if (e.value.contains('*')) {

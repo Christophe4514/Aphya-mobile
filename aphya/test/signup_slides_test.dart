@@ -104,6 +104,30 @@ void main() {
   DeviceDescription.debugHeader = '{"name":"Test","os":"","app":"Aphya"}';
 
   group('moteur du questionnaire', () {
+    test('unless masque la version « vous » pour un proche', () {
+      final mine = SurveySlide({
+        'id': 'blood_type',
+        'type': 'single',
+        'title': 'Quel est votre groupe sanguin ?',
+        'unless': {
+          'for_self': ['child', 'relative'],
+        },
+      });
+      final theirs = SurveySlide({
+        'id': 'blood_type',
+        'type': 'single',
+        'title': 'Quel est son groupe sanguin ?',
+        'when': {
+          'for_self': ['child', 'relative'],
+        },
+      });
+      expect(surveyVisible(mine, {}, 'F'), isTrue);
+      expect(surveyVisible(theirs, {}, 'F'), isFalse);
+      expect(surveyVisible(mine, {'for_self': 'child'}, 'F'), isFalse);
+      expect(surveyVisible(theirs, {'for_self': 'child'}, 'F'), isTrue);
+      expect(surveyVisible(mine, {'for_self': 'self'}, 'F'), isTrue);
+    });
+
     final slides = SurveySlide.parse(_slides);
 
     test('les conditions suivent le sexe et les réponses', () {
