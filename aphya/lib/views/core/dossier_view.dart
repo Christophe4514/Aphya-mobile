@@ -22,13 +22,11 @@ class DossierView extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final api = SessionScope.of(context).api;
+    final session = SessionScope.of(context);
     final loader = ApiLoader(
-      load: () => api.get(
-        patientId == null
-            ? 'patient/dossier/'
-            : 'doctor/patients/$patientId/dossier/',
-      ),
+      load: () => patientId == null
+          ? session.loadDossier()
+          : session.api.get('doctor/patients/$patientId/dossier/'),
       builder: (context, data, reload) {
         final progress = data['progress'] as Map<String, dynamic>;
         final emergency = data['emergency'] as Map<String, dynamic>;

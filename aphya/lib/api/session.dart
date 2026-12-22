@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter/widgets.dart';
@@ -124,14 +125,55 @@ class Session extends ChangeNotifier {
   void _setUser(Map<String, dynamic> json) {
     _user = AppUser.fromJson(json);
     api.cacheUser(jsonEncode(json)).catchError((_) {});
+    if (_user!.role == UserRole.patient) unawaited(refreshPass());
+  }
+
+  /// Dossier du patient. Au passage, son Pass santé est gardé sur le téléphone
+  /// pour s'afficher en urgence, même sans réseau.
+  Future<Map<String, dynamic>> loadDossier() async {
+    final owner = _user?.id;
+    final data = await api.get('patient/dossier/');
+    final emergency = data['emergency'];
+    if (emergency is Map && owner != null) {
+      final pass = {
+        'owner': owner,
+        'saved_at': DateTime.now().toIso8601String(),
+        'emergency': emergency,
+      };
+      // Stockage indisponible : le dossier s'affiche tout de même.
+      await api.cachePass(jsonEncode(pass)).catchError((_) {});
+    }
+    return data;
+  }
+
+  /// Met à jour le Pass santé gardé sur le téléphone, sans gêner l'utilisateur.
+  Future<void> refreshPass() async {
+    try {
+      await loadDossier();
+    } on ApiException {
+      // Hors ligne : la dernière version enregistrée reste disponible.
+    }
+  }
+
+  /// Pass santé enregistré : {emergency, saved_at}, ou null s'il n'y en a pas.
+  Future<Map<String, dynamic>?> savedPass() async {
+    final raw = await api.readCachedPass();
+    if (raw == null) return null;
+    try {
+      final pass = jsonDecode(raw) as Map<String, dynamic>;
+      return pass['owner'] == _user?.id && pass['emergency'] is Map
+          ? pass
+          : null;
+    } catch (_) {
+      return null;
+    }
   }
 
   Future<void> logout() async {
-    final refresh = api.refreshToken;
-    if (refresh != null) {
+    if (api.hasSession) {
       try {
         // Le serveur annule le jeton : il ne pourra plus servir, même volé.
-        await api.post('logout/', {'refresh': refresh});
+        await api.logout();
       } on ApiException {
         // Hors ligne : les jetons sont tout de même effacés du téléphone.
       }

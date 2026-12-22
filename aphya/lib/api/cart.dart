@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:math';
 
 import 'package:flutter/widgets.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
@@ -37,7 +38,9 @@ class CartLine {
 
   /// Photo du produit (adresse renvoyée par le serveur), vide s'il n'y en a pas.
   final String image;
-  final num price;
+
+  /// Dernier prix connu : le serveur le met à jour (syncFrom).
+  num price;
   final int pharmacyId;
   final String pharmacy;
   final bool rx;
@@ -78,6 +81,11 @@ class Cart extends ChangeNotifier {
   bool _ownerKnown = false;
   int? _pendingOwner;
 
+  /// Clé d'envoi de chaque commande en cours, par pharmacie. Elle reste la même
+  /// tant que le contenu ne change pas : un nouvel essai après une coupure
+  /// retrouve la commande déjà créée au lieu d'en créer une deuxième.
+  final Map<int, ({String lines, String key})> _orderKeys = {};
+
   List<CartLine> get lines => List.unmodifiable(_lines);
   bool get isEmpty => _lines.isEmpty;
 
@@ -111,10 +119,21 @@ class Cart extends ChangeNotifier {
           _lines
             ..clear()
             ..addAll(list.cast<Map<String, dynamic>>().map(CartLine.fromJson));
+          _orderKeys.clear();
+          final keys = data is Map ? data['order_keys'] : null;
+          if (keys is Map) {
+            keys.forEach((id, v) {
+              _orderKeys[int.parse('$id')] = (
+                lines: (v as Map)['lines'] as String,
+                key: v['key'] as String,
+              );
+            });
+          }
         }
       } catch (_) {
         // Panier illisible : on repart d'un panier vide.
         _lines.clear();
+        _orderKeys.clear();
       }
     }
     _loaded = true;
@@ -135,6 +154,7 @@ class Cart extends ChangeNotifier {
       if (_lines.isNotEmpty || _owner != null) {
         _owner = null;
         _lines.clear();
+        _orderKeys.clear();
         _save();
       }
       return;
@@ -142,6 +162,7 @@ class Cart extends ChangeNotifier {
     if (_owner != userId) {
       _owner = userId;
       _lines.clear();
+      _orderKeys.clear();
       _save();
     }
   }
@@ -155,6 +176,10 @@ class Cart extends ChangeNotifier {
             value: jsonEncode({
               'owner': _owner,
               'lines': _lines.map((l) => l.toJson()).toList(),
+              'order_keys': {
+                for (final e in _orderKeys.entries)
+                  '${e.key}': {'lines': e.value.lines, 'key': e.value.key},
+              },
             }),
           )
           .catchError((_) {});
@@ -166,7 +191,9 @@ class Cart extends ChangeNotifier {
     final existing = _lines.where((l) => l.stockId == line.stockId).firstOrNull;
     final limit = line.max.clamp(1, maxPerItem);
     if (existing != null) {
-      existing.max = limit;
+      existing
+        ..max = limit
+        ..price = line.price;
       existing.quantity = (existing.quantity + line.quantity).clamp(1, limit);
       _save();
       return existing.quantity;
@@ -197,11 +224,13 @@ class Cart extends ChangeNotifier {
 
   void removePharmacy(int pharmacyId) {
     _lines.removeWhere((l) => l.pharmacyId == pharmacyId);
+    _orderKeys.remove(pharmacyId);
     _save();
   }
 
   void clear() {
     _lines.clear();
+    _orderKeys.clear();
     _save();
   }
 
@@ -217,6 +246,7 @@ class Cart extends ChangeNotifier {
             .firstOrNull;
         if (line == null) continue;
         line
+          ..price = (j['price'] as num?) ?? line.price
           ..max = (j['max'] as int?) ?? line.max
           ..quantity = (j['quantity'] as int?) ?? line.quantity;
       }
@@ -228,9 +258,33 @@ class Cart extends ChangeNotifier {
     'lines': [
       for (final l in _lines)
         if (pharmacyId == null || l.pharmacyId == pharmacyId)
-          {'stock_id': l.stockId, 'quantity': l.quantity},
+          // Le prix affiché part avec la commande : s'il a changé entre-temps,
+          // le serveur le dit au lieu de facturer un autre montant.
+          {
+            'stock_id': l.stockId,
+            'quantity': l.quantity,
+            'shown_price': l.price,
+          },
     ],
   };
+
+  /// Clé d'envoi de la commande de cette pharmacie (voir [_orderKeys]).
+  String orderKey(int pharmacyId) {
+    final lines = [
+      for (final l in _lines)
+        if (l.pharmacyId == pharmacyId) '${l.stockId}x${l.quantity}',
+    ].join(',');
+    final known = _orderKeys[pharmacyId];
+    if (known != null && known.lines == lines) return known.key;
+    final random = Random.secure();
+    final key = [
+      for (var i = 0; i < 16; i++)
+        random.nextInt(256).toRadixString(16).padLeft(2, '0'),
+    ].join();
+    _orderKeys[pharmacyId] = (lines: lines, key: key);
+    _save();
+    return key;
+  }
 }
 
 /// Accès au panier depuis les écrans patient.
