@@ -10,28 +10,58 @@ import 'package:flutter/widgets.dart';
 /// caractère n'arrive jamais dans le champ. Ici, on l'insère nous-mêmes dans le
 /// champ qui a le focus (en respectant ses filtres de saisie).
 void enableAltGrInput() {
-  if (!kIsWeb) return;
   HardwareKeyboard.instance.addHandler(_onKey);
 }
 
-bool _onKey(KeyEvent event) {
-  if (event is KeyUpEvent) return false;
-  final keyboard = HardwareKeyboard.instance;
-  final altGr = keyboard.logicalKeysPressed.contains(
-    LogicalKeyboardKey.altGraph,
-  );
-  if (!altGr && !(keyboard.isControlPressed && keyboard.isAltPressed)) {
-    return false;
-  }
+/// Touches de la rangée du haut (et du pavé) → chiffre, quel que soit le clavier.
+final _digitKeys = <PhysicalKeyboardKey, String>{
+  PhysicalKeyboardKey.digit1: '1',
+  PhysicalKeyboardKey.digit2: '2',
+  PhysicalKeyboardKey.digit3: '3',
+  PhysicalKeyboardKey.digit4: '4',
+  PhysicalKeyboardKey.digit5: '5',
+  PhysicalKeyboardKey.digit6: '6',
+  PhysicalKeyboardKey.digit7: '7',
+  PhysicalKeyboardKey.digit8: '8',
+  PhysicalKeyboardKey.digit9: '9',
+  PhysicalKeyboardKey.digit0: '0',
+};
+
+bool _numericField(EditableText field) {
+  final type = field.keyboardType;
+  return type.index == TextInputType.phone.index ||
+      type.index == TextInputType.number.index;
+}
+
+/// Sur un clavier AZERTY, la rangée du haut donne « & é " ' ( - è _ ç à » sans
+/// Maj. Dans un champ téléphone ou numérique, ces caractères sont refusés et
+/// rien ne s'écrit : on y tape directement le chiffre de la touche.
+bool _onDigitRow(KeyEvent event, HardwareKeyboard keyboard) {
+  final digit = _digitKeys[event.physicalKey];
   final char = event.character;
-  if (char == null ||
-      char.isEmpty ||
-      char.runes.any((r) => r < 0x20 || r == 0x7f)) {
+  if (digit == null || char == null || char.isEmpty || char == digit) {
     return false;
   }
+  if (RegExp(r'\d').hasMatch(char)) return false;
+  if (keyboard.isControlPressed ||
+      keyboard.isAltPressed ||
+      keyboard.isMetaPressed) {
+    return false;
+  }
+  final editable = _focusedField();
+  if (editable == null || !_numericField(editable.widget)) return false;
+  _insert(editable, digit);
+  return true;
+}
+
+EditableTextState? _focusedField() {
   final context = FocusManager.instance.primaryFocus?.context;
   final editable = context?.findAncestorStateOfType<EditableTextState>();
-  if (editable == null || editable.widget.readOnly) return false;
+  if (editable == null || editable.widget.readOnly) return null;
+  return editable;
+}
+
+void _insert(EditableTextState editable, String char) {
   final value = editable.textEditingValue;
   final selection = value.selection.isValid
       ? value.selection
@@ -44,5 +74,27 @@ bool _onKey(KeyEvent event) {
     ),
     SelectionChangedCause.keyboard,
   );
+}
+
+bool _onKey(KeyEvent event) {
+  if (event is KeyUpEvent) return false;
+  final keyboard = HardwareKeyboard.instance;
+  if (_onDigitRow(event, keyboard)) return true;
+  if (!kIsWeb) return false;
+  final altGr = keyboard.logicalKeysPressed.contains(
+    LogicalKeyboardKey.altGraph,
+  );
+  if (!altGr && !(keyboard.isControlPressed && keyboard.isAltPressed)) {
+    return false;
+  }
+  final char = event.character;
+  if (char == null ||
+      char.isEmpty ||
+      char.runes.any((r) => r < 0x20 || r == 0x7f)) {
+    return false;
+  }
+  final editable = _focusedField();
+  if (editable == null) return false;
+  _insert(editable, char);
   return true;
 }
