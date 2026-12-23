@@ -431,6 +431,17 @@ class _RegisterViewState extends State<RegisterView> {
   }
 
   Future<void> _choosePro(_Pro pro) async {
+    if (!pro.available) {
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(
+          const SnackBar(
+            content: Text('Service pas disponible pour le moment.'),
+            behavior: SnackBarBehavior.floating,
+          ),
+        );
+      return;
+    }
     setState(() {
       if (_pro != pro) _answers.clear();
       _pro = pro;
@@ -1489,7 +1500,14 @@ class _RoleTile extends StatelessWidget {
               child: Center(
                 child: busy
                     ? const AphyaLoader(size: 40)
-                    : Illustration(pro.art, size: 76, fallback: pro.icon),
+                    : Opacity(
+                        opacity: pro.available ? 1 : 0.5,
+                        child: Illustration(
+                          pro.art,
+                          size: 76,
+                          fallback: pro.icon,
+                        ),
+                      ),
               ),
             ),
             const SizedBox(height: 12),
@@ -1499,9 +1517,31 @@ class _RoleTile extends StatelessWidget {
               style: TextStyle(
                 fontSize: 15.5,
                 fontWeight: FontWeight.w700,
-                color: selected ? AppColors.navy : AppColors.textPrimary,
+                color: !pro.available
+                    ? AppColors.textSecondary
+                    : selected
+                    ? AppColors.navy
+                    : AppColors.textPrimary,
               ),
             ),
+            if (!pro.available) ...[
+              const SizedBox(height: 6),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                decoration: BoxDecoration(
+                  color: const Color(0xFFFEF3C7),
+                  borderRadius: BorderRadius.circular(999),
+                ),
+                child: const Text(
+                  'Bientôt',
+                  style: TextStyle(
+                    fontSize: 11,
+                    fontWeight: FontWeight.w700,
+                    color: Color(0xFF92400E),
+                  ),
+                ),
+              ),
+            ],
           ],
         ),
       ),
@@ -1679,6 +1719,7 @@ enum _Pro {
     '/bloodbank/register/',
     'blood_bank',
     'blood',
+    available: false,
   ),
   emergency(
     'Urgences',
@@ -1686,9 +1727,20 @@ enum _Pro {
     '/emergency/register/',
     'emergency',
     'emergency',
+    available: false,
   );
 
-  const _Pro(this.label, this.icon, this.path, this.role, this.art);
+  const _Pro(
+    this.label,
+    this.icon,
+    this.path,
+    this.role,
+    this.art, {
+    this.available = true,
+  });
+
+  /// Faux tant que l'inscription de ce métier n'est pas ouverte.
+  final bool available;
 
   final String label;
   final IconData icon;
