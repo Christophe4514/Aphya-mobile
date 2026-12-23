@@ -4,7 +4,10 @@ import 'package:flutter/foundation.dart';
 ///
 /// À fixer à la compilation :
 ///   flutter run --dart-define=API_BASE_URL=https://api.exemple.cd
-/// Sans valeur : localhost pour le web, 10.0.2.2 (la machine hôte) pour l'émulateur Android.
+/// Sans valeur : sur le web, la machine qui sert la page (localhost ou son
+/// adresse sur le réseau) ; 10.0.2.2 (la machine hôte) pour l'émulateur Android ;
+/// localhost ailleurs. Pour un vrai téléphone, donnez l'adresse de l'ordinateur :
+///   flutter run --dart-define=API_BASE_URL=http://192.168.x.x:8000
 /// En version publiée (release), seule une adresse https:// est acceptée :
 /// les données de santé ne circulent jamais en clair.
 abstract final class ApiConfig {
@@ -12,7 +15,15 @@ abstract final class ApiConfig {
 
   static String get baseUrl {
     if (_fromBuild.isNotEmpty) return _fromBuild.replaceAll(RegExp(r'/+$'), '');
-    return 'http://192.168.1.149:8000';
+    if (kIsWeb) {
+      // Même machine que la page : marche en local comme depuis un autre poste.
+      final host = Uri.base.host.isEmpty ? 'localhost' : Uri.base.host;
+      return 'http://$host:8000';
+    }
+    if (defaultTargetPlatform == TargetPlatform.android) {
+      return 'http://10.0.2.2:8000';
+    }
+    return 'http://localhost:8000';
   }
 
   /// Vrai si la connexion au serveur est chiffrée (HTTPS), si l'on développe,

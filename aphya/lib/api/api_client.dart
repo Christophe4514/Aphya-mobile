@@ -240,9 +240,15 @@ class ApiClient {
         files: files,
       );
     } on TimeoutException {
-      throw ApiException('Le serveur met trop de temps à répondre. Réessayez.');
+      throw ApiException(
+        'Le serveur (${ApiConfig.baseUrl}) ne répond pas. '
+        'Vérifiez qu\'il est démarré et joignable, puis réessayez.',
+      );
     } catch (_) {
-      throw ApiException('Connexion impossible. Vérifiez votre réseau.');
+      throw ApiException(
+        'Connexion impossible au serveur (${ApiConfig.baseUrl}). '
+        'Vérifiez votre réseau.',
+      );
     }
 
     if (res.statusCode == 401 &&
