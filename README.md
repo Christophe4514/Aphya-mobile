@@ -16,7 +16,7 @@ Application Flutter d'APHYA pour les patients et les professionnels de santé
 2. [Installation](#2-installation)
 3. [Connexion au serveur](#3-connexion-au-serveur)
 4. [Lancer l'application](#4-lancer-lapplication)
-5. [Tests et vérifications](#5-tests-et-vérifications)
+5. [Vérifications](#5-vérifications)
 6. [Organisation du code](#6-organisation-du-code)
 7. [Écrans](#7-écrans)
 8. [Profils et inscription](#8-profils-et-inscription)
@@ -81,12 +81,11 @@ Les comptes se créent depuis l'application (patient) ou sur le site
 (professionnels). L'administration se fait **sur le site** (`/login/`, compte
 créé avec `python manage.py ensure_admin` côté serveur).
 
-## 5. Tests et vérifications
+## 5. Vérifications
 
 ```bash
 cd aphya
 flutter analyze              # 0 erreur, 0 avertissement attendus
-flutter test                 # tests avec un faux serveur, sans réseau
 ```
 
 ## 6. Organisation du code
@@ -103,7 +102,6 @@ flutter test                 # tests avec un faux serveur, sans réseau
 | Autres dossiers | Contenu |
 |---|---|
 | `aphya/assets/` | Polices et illustrations (tout est local, rien n'est chargé depuis Internet) |
-| `aphya/test/` | Tests |
 | `aphya/tool/` | Génération des icônes |
 
 ## 7. Écrans
