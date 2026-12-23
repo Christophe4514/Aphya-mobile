@@ -319,12 +319,6 @@ class _Content extends StatelessWidget {
           title: (d['label'] as String?)?.isNotEmpty == true
               ? d['label'] as String
               : 'Position partagée',
-          children: [
-            Text(
-              '${d['lat']}, ${d['lng']}',
-              style: const TextStyle(color: AppColors.textSecondary),
-            ),
-          ],
           actions: [
             _Btn('Voir sur la carte', Icons.map_rounded, () {
               final lat = double.tryParse('${d['lat']}');
@@ -342,6 +336,12 @@ class _Content extends StatelessWidget {
               );
             }, filled: true),
           ],
+          children: [
+            Text(
+              '${d['lat']}, ${d['lng']}',
+              style: const TextStyle(color: AppColors.textSecondary),
+            ),
+          ],
         );
       case 'contact':
         final phone = (d['phone'] ?? '') as String;
@@ -349,14 +349,6 @@ class _Content extends StatelessWidget {
           icon: Icons.contact_phone_rounded,
           kind: 'Contact',
           title: d['name'] as String,
-          children: [
-            Text(phone),
-            if ((d['note'] ?? '').toString().isNotEmpty)
-              Text(
-                d['note'] as String,
-                style: const TextStyle(color: AppColors.textSecondary),
-              ),
-          ],
           actions: [
             _Btn(
               'Appeler',
@@ -364,6 +356,14 @@ class _Content extends StatelessWidget {
               () => openLink(context, 'tel:${phone.replaceAll(' ', '')}'),
             ),
             _Btn('Copier', Icons.copy_rounded, () => copyText(context, phone)),
+          ],
+          children: [
+            Text(phone),
+            if ((d['note'] ?? '').toString().isNotEmpty)
+              Text(
+                d['note'] as String,
+                style: const TextStyle(color: AppColors.textSecondary),
+              ),
           ],
         );
       case 'dossier':
@@ -479,6 +479,7 @@ class _Content extends StatelessWidget {
       icon: Icons.event_rounded,
       kind: (d['kind_label'] ?? 'Événement') as String,
       title: d['title'] as String,
+      actions: actions,
       children: [
         if ((d['description'] ?? '').toString().isNotEmpty)
           Padding(
@@ -495,7 +496,6 @@ class _Content extends StatelessWidget {
         const SizedBox(height: 6),
         _Status(label, tone),
       ],
-      actions: actions,
     );
   }
 
@@ -543,6 +543,7 @@ class _Content extends StatelessWidget {
       kind: 'Demande de paiement',
       title: d['currency'] == 'USD' ? '$amount USD' : formatCdf(amount),
       big: true,
+      actions: actions,
       children: [
         if ((d['reason'] ?? '').toString().isNotEmpty)
           Padding(
@@ -560,7 +561,6 @@ class _Content extends StatelessWidget {
         const SizedBox(height: 6),
         _Status(label, tone),
       ],
-      actions: actions,
     );
   }
 }
