@@ -14,6 +14,7 @@ import '../messages/care_link_views.dart';
 import '../messages/messages_view.dart';
 import '../pro/pro_home_view.dart';
 import 'adherence_views.dart';
+import '../../utils/altgr_input.dart';
 
 /// Espace médecin : accueil, ordonnances, patients, messages.
 class DoctorShell extends StatelessWidget {
@@ -694,6 +695,7 @@ class _NewPrescriptionViewState extends State<NewPrescriptionView> {
               Expanded(
                 child: TextField(
                   controller: item.boxes,
+                  inputFormatters: const [AsciiDigitsFormatter()],
                   keyboardType: TextInputType.number,
                   decoration: const InputDecoration(labelText: 'Boîtes'),
                 ),
@@ -731,6 +733,7 @@ class _NewPrescriptionViewState extends State<NewPrescriptionView> {
               Expanded(
                 child: TextField(
                   controller: item.days,
+                  inputFormatters: const [AsciiDigitsFormatter()],
                   keyboardType: TextInputType.number,
                   decoration: InputDecoration(
                     labelText: 'Durée (jours, max ${_meta!['max_days']})',

@@ -13,6 +13,59 @@ void enableAltGrInput() {
   HardwareKeyboard.instance.addHandler(_onKey);
 }
 
+/// Premier chiffre (zéro) des écritures courantes : arabe, persan, n'ko,
+/// devanagari, bengali, gurmukhi, gujarati, oriya, tamoul, télougou, kannada,
+/// malayalam, cingalais, thaï, lao, tibétain, birman (×2), khmer, mongol,
+/// pleine chasse.
+const _zeros = [
+  0x0660, 0x06F0, 0x07C0, 0x0966, 0x09E6, 0x0A66, 0x0AE6, 0x0B66, 0x0BE6, //
+  0x0C66, 0x0CE6, 0x0D66, 0x0DE6, 0x0E50, 0x0ED0, 0x0F20, 0x1040, 0x1090,
+  0x17E0, 0x1810, 0xFF10,
+];
+
+/// « ٠١٢ », « ۰۱۲ », « ０１２ »… → « 012 » : un chiffre reste un chiffre,
+/// quel que soit le clavier du téléphone ou de l'ordinateur.
+String asciiDigits(String text) {
+  if (!text.runes.any((r) => r > 0x7F)) return text;
+  final out = StringBuffer();
+  for (final r in text.runes) {
+    var mapped = false;
+    for (final zero in _zeros) {
+      if (r >= zero && r <= zero + 9) {
+        out.writeCharCode(0x30 + r - zero);
+        mapped = true;
+        break;
+      }
+    }
+    if (!mapped) out.writeCharCode(r);
+  }
+  return out.toString();
+}
+
+/// Filtre de saisie : convertit les chiffres de toutes les écritures en 0-9.
+class AsciiDigitsFormatter extends TextInputFormatter {
+  const AsciiDigitsFormatter();
+
+  @override
+  TextEditingValue formatEditUpdate(
+    TextEditingValue oldValue,
+    TextEditingValue newValue,
+  ) {
+    final text = asciiDigits(newValue.text);
+    if (text == newValue.text) return newValue;
+    // Chaque chiffre converti garde sa longueur en UTF-16 (1), sauf rares
+    // écritures hors plan de base : on recale alors le curseur en fin.
+    final sameLength = text.length == newValue.text.length;
+    return TextEditingValue(
+      text: text,
+      selection: sameLength
+          ? newValue.selection
+          : TextSelection.collapsed(offset: text.length),
+      composing: sameLength ? newValue.composing : TextRange.empty,
+    );
+  }
+}
+
 /// Touches de la rangée du haut (et du pavé) → chiffre, quel que soit le clavier.
 final _digitKeys = <PhysicalKeyboardKey, String>{
   PhysicalKeyboardKey.digit1: '1',
