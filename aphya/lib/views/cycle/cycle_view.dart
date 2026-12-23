@@ -8,6 +8,7 @@ import '../../components/ui.dart';
 import '../../utils/app_colors.dart';
 import '../../utils/app_theme.dart';
 import 'cycle_today.dart';
+import '../../utils/altgr_input.dart';
 
 const _periodColor = AppColors.coral;
 const _fertileColor = AppColors.fertile;
@@ -1044,6 +1045,7 @@ class _CycleDayViewState extends State<CycleDayView> {
                 ),
                 TextField(
                   controller: _temp,
+                  inputFormatters: const [AsciiDigitsFormatter()],
                   keyboardType: const TextInputType.numberWithOptions(
                     decimal: true,
                   ),

@@ -6,6 +6,7 @@ import '../../api/session.dart';
 import '../../components/auth_widgets.dart';
 import '../../utils/app_colors.dart';
 import '../../utils/app_theme.dart';
+import '../../utils/altgr_input.dart';
 
 /// Deuxième étape de connexion : code reçu par e-mail
 /// (vérification de l'adresse du patient ou connexion en deux étapes).
@@ -234,7 +235,10 @@ class _CodeBoxes extends StatelessWidget {
                 showCursor: false,
                 enableInteractiveSelection: false,
                 autofillHints: const [AutofillHints.oneTimeCode],
-                inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+                inputFormatters: [
+                  const AsciiDigitsFormatter(),
+                  FilteringTextInputFormatter.digitsOnly,
+                ],
                 decoration: const InputDecoration(
                   counterText: '',
                   border: InputBorder.none,

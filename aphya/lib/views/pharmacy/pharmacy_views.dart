@@ -14,6 +14,7 @@ import '../../utils/app_colors.dart';
 import '../orders/orders_view.dart';
 import '../pro/pro_home_view.dart';
 import 'payment_form.dart';
+import '../../utils/altgr_input.dart';
 
 /// Espace pharmacie : accueil, commandes, caisse, stock.
 class PharmacyShell extends StatelessWidget {
@@ -1035,6 +1036,7 @@ class _LotViewState extends State<LotView> {
           ],
           TextField(
             controller: _qty,
+            inputFormatters: const [AsciiDigitsFormatter()],
             keyboardType: TextInputType.number,
             decoration: InputDecoration(
               labelText: _isNew ? 'Quantité reçue' : 'Quantité en stock',

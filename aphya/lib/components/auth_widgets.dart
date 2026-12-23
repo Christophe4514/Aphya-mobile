@@ -6,6 +6,7 @@ import 'package:flutter/services.dart';
 import '../utils/app_colors.dart';
 import '../utils/app_theme.dart';
 import 'aphya_logo.dart';
+import '../utils/altgr_input.dart';
 
 /// Mise en page des écrans d'accès (connexion, inscription, code) :
 /// bandeau bleu avec l'icône APHYA, puis une feuille blanche qui défile.
@@ -626,6 +627,8 @@ class PhonePasteFormatter extends TextInputFormatter {
     TextEditingValue newValue,
   ) {
     var country = controller.country;
+    // Chiffres arabes, persans, pleine chasse… : lus comme 0-9.
+    newValue = newValue.copyWith(text: asciiDigits(newValue.text));
     var digits = newValue.text.replaceAll(RegExp(r'\D'), '');
     final parts = PhoneCountry.split(newValue.text);
     if (parts == null && newValue.text.trimLeft().startsWith('+')) {

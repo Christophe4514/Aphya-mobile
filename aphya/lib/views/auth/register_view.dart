@@ -17,6 +17,7 @@ import '../../utils/app_theme.dart';
 import 'code_view.dart';
 import 'signup_survey.dart';
 import 'slide_kit.dart';
+import '../../utils/altgr_input.dart';
 
 /// Création de compte en slides plein écran, une question par écran.
 ///
@@ -896,6 +897,7 @@ class _RegisterViewState extends State<RegisterView> {
             key: ValueKey('field-$name'),
             controller: _c[name],
             autofocus: true,
+            inputFormatters: const [AsciiDigitsFormatter()],
             keyboardType: type,
             textCapitalization: caps,
             textInputAction: TextInputAction.next,
