@@ -239,8 +239,9 @@ class _OnboardingViewState extends State<OnboardingView> {
                           fields,
                           files,
                         );
-                        if (context.mounted)
+                        if (context.mounted) {
                           showMessage(context, res['detail'] as String);
+                        }
                         reload();
                       } on ApiException catch (e) {
                         if (context.mounted) showMessage(context, e.message);

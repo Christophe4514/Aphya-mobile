@@ -146,8 +146,9 @@ class PharmacyOrderView extends StatelessWidget {
           Future<void> act(Map<String, dynamic> body) async {
             try {
               final res = await api.post(path, body);
-              if (context.mounted)
+              if (context.mounted) {
                 showMessage(context, res['detail'] as String);
+              }
               reload();
             } on ApiException catch (e) {
               if (context.mounted) showMessage(context, e.message);
@@ -287,11 +288,12 @@ class PharmacyOrderView extends StatelessWidget {
                   ),
                   onPressed: () async {
                     final reason = await _askReason(context);
-                    if (reason != null)
+                    if (reason != null) {
                       await act({
                         'action': 'cancel',
                         'reason': reason,
                       }).catchError((_) {});
+                    }
                   },
                   child: const Text('Annuler la réservation'),
                 ),
@@ -949,10 +951,12 @@ class _LotViewState extends State<LotView> {
     final today = DateUtils.dateOnly(DateTime.now());
     final made = DateTime.parse(_made);
     final expiry = DateTime.parse(_expiry);
-    if (made.isAfter(today))
+    if (made.isAfter(today)) {
       return 'La date de fabrication ne peut pas être dans le futur.';
-    if (!expiry.isAfter(made))
+    }
+    if (!expiry.isAfter(made)) {
       return "La date d'expiration doit être après la fabrication.";
+    }
     if (!expiry.isAfter(today)) {
       return "Ce lot est périmé (ou périme aujourd'hui) : il ne peut pas entrer en stock.";
     }
