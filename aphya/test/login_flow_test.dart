@@ -51,6 +51,9 @@ MockClient fakeServer(List<Map<String, dynamic>> logins) {
         },
       });
     }
+    if (path.endsWith('/login/resend/')) {
+      return json({'detail': "Le code n'a pas pu être envoyé."}, 503);
+    }
     if (path.endsWith('/login/code/')) {
       final body = jsonDecode(request.body) as Map<String, dynamic>;
       logins.add(body);
@@ -210,5 +213,14 @@ void main() {
     await tester.pumpAndSettle();
     expect(logins.last['challenge'], 'signed-challenge');
     expect(find.text('Bonjour, Marie'), findsOneWidget);
+  });
+
+  testWidgets('code non renvoyé : l\'échec est affiché', (tester) async {
+    await pumpApp(tester);
+    await tester.enterText(field('phone'), '810009999');
+    await tester.enterText(password, 'Code#2026');
+    await tapVisible(tester, find.text('Se connecter'));
+    await tapVisible(tester, find.text('Renvoyer un code'));
+    expect(find.text("Le code n'a pas pu être envoyé."), findsOneWidget);
   });
 }
