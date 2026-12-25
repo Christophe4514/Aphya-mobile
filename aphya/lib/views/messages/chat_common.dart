@@ -6,6 +6,7 @@ import '../../api/api_config.dart';
 import '../../components/ui.dart';
 import '../../utils/app_colors.dart';
 import '../../utils/app_theme.dart';
+import '../../utils/altgr_input.dart';
 
 /// Photo de profil, ou initiales sur un dégradé bleu.
 class PersonAvatar extends StatelessWidget {
@@ -308,6 +309,7 @@ class SheetField extends StatelessWidget {
         SheetLabel(label),
         TextField(
           controller: controller,
+          inputFormatters: const [AsciiDigitsFormatter()],
           keyboardType: keyboard,
           maxLength: maxLength,
           minLines: lines,
