@@ -20,6 +20,12 @@ abstract final class AppColors {
   static const Color warning = Color(0xFFB45309);
   static const Color warningSoft = Color(0xFFFFF7ED);
 
+  // Suivi du cycle (corail) et période fertile (turquoise)
+  static const Color coral = Color(0xFFF43F5E);
+  static const Color coralSoft = Color(0xFFFFE4E8);
+  static const Color coralDark = Color(0xFFE11D48);
+  static const Color fertile = Color(0xFF14B8A6);
+
   // Surfaces
   static const Color background = Color(0xFFF8FAFC);
   static const Color surface = Colors.white;

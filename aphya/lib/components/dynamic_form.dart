@@ -5,6 +5,7 @@ import '../api/api_client.dart';
 import '../utils/app_colors.dart';
 import 'aphya_logo.dart';
 import 'auth_widgets.dart';
+import '../utils/altgr_input.dart';
 
 /// Champ décrit par le serveur (mêmes formulaires que le site).
 class FieldSpec {
@@ -290,6 +291,7 @@ class DynamicFormState extends State<DynamicForm> {
               minLines: f.kind == 'textarea' ? 3 : 1,
               maxLines: f.kind == 'textarea' ? 6 : 1,
               obscureText: f.kind == 'password',
+              inputFormatters: const [AsciiDigitsFormatter()],
               keyboardType: switch (f.kind) {
                 'number' => const TextInputType.numberWithOptions(
                   decimal: true,
