@@ -46,6 +46,9 @@ class Session extends ChangeNotifier {
   AppUser? _user;
   bool _restoring = true;
 
+  /// Notifications non lues (pastille de la cloche), donné par l'accueil.
+  final unread = ValueNotifier<int>(0);
+
   AppUser? get user => _user;
   bool get isRestoring => _restoring;
   bool get isLoggedIn => _user != null;
@@ -180,6 +183,7 @@ class Session extends ChangeNotifier {
     }
     await api.clearTokens();
     _user = null;
+    unread.value = 0;
     notifyListeners();
   }
 }
